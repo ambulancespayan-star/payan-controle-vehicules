@@ -380,6 +380,9 @@
     .o2-status-new {
       background: var(--warn-soft); color: var(--warn); border: 1px solid #FDE68A;
     }
+    .o2-status-info {
+      background: var(--primary-soft); color: var(--primary); border: 1px solid #BFDBFE;
+    }
     .o2-expected-hint {
       font-size: 11px; font-weight: 700; color: var(--primary); margin-bottom: 6px;
     }
@@ -624,7 +627,7 @@
             </div>
             <div class="field">
               <label>Code-barres mémorisé sur le véhicule *</label>
-              <input type="text" id="o2Barcode1" placeholder="Prenez en photo pour détecter & mémoriser..." oninput="checkO2Barcode(1)" />
+              <input type="text" id="o2Barcode1" placeholder="Ex: F4A46WL (auto par photo ou saisie)" oninput="checkO2Barcode(1)" />
               <div id="o2BarcodeStatus1" class="hidden"></div>
             </div>
             <div class="o2-grid" id="o2Grid1" style="margin-bottom:0;">
@@ -652,7 +655,7 @@
             </div>
             <div class="field">
               <label>Code-barres mémorisé sur le véhicule (optionnel)</label>
-              <input type="text" id="o2Barcode2" placeholder="Prenez en photo pour détecter & mémoriser..." oninput="checkO2Barcode(2)" />
+              <input type="text" id="o2Barcode2" placeholder="Ex: F4A46WL (auto par photo ou saisie)" oninput="checkO2Barcode(2)" />
               <div id="o2BarcodeStatus2" class="hidden"></div>
             </div>
             <div class="o2-grid" id="o2Grid2" style="margin-bottom:0;">
@@ -1983,6 +1986,39 @@
       try { localStorage.setItem(O2_CONTROLS_KEY, JSON.stringify(o2Controls)); } catch (e) {}
     }
 
+    function renderO2PhotoSlot(num) {
+      const box = document.getElementById("o2PhotoSlot" + num);
+      if (!box) return;
+      const p = o2Photos[num];
+      box.innerHTML = `
+        <label class="photo-slot ${p ? 'filled' : ''}" style="min-height:96px;">
+          <input type="file" accept="image/*" capture="environment" onchange="onO2PhotoSelect(${num}, event)" />
+          ${p
+            ? `<img src="${p.dataUrl}" alt="Code-barres B${num}" style="height:96px;" /><span class="slot-badge">✓ Photo B${num} (reprendre)</span>`
+            : `<span style="font-size:22px;">📷</span><span class="slot-label">Prendre en photo le code-barres B${num}</span>`
+          }
+        </label>
+      `;
+    }
+
+    function setO2OcrStatus(num, type, text) {
+      const el = document.getElementById("o2OcrStatus" + num);
+      if (!el) return;
+      if (!text) {
+        el.className = "hidden";
+        el.textContent = "";
+        return;
+      }
+      if (type === "ok") {
+        el.className = "o2-barcode-status o2-status-ok";
+      } else if (type === "warn") {
+        el.className = "o2-barcode-status o2-status-new";
+      } else {
+        el.className = "o2-barcode-status o2-status-info";
+      }
+      el.textContent = text;
+    }
+
     function refreshO2SlotHeader(num, veh, assignedCode) {
       const expEl = document.getElementById("o2Expected" + num);
       const repBtn = document.getElementById("btnReplaceO2_" + num);
@@ -2114,128 +2150,195 @@
           return {
             status: "swap",
             owner: vNom,
-            text: `🚨 ÉCHANGE DÉTECTÉ : ce code-barres est mémorisé sur ${vNom} !`
+            text: `🚨 ÉCHANGE DÉTECTÉ : ce code-barres (${clean}) est affecté à ${vNom} !`
           };
         }
       }
-      return { status: "new", text: `🔄 Nouveau code-barres prêt à être mémorisé sur ${currentVehNom}` };
+      if (own.b1 || own.b2) {
+        return {
+          status: "new",
+          text: `🔄 Nouvelle bouteille (${clean}) détectée pour ${currentVehNom}`
+        };
+      }
+      return {
+        status: "new",
+        text: `🆕 Nouveau code-barres (${clean}) — sera mémorisé sur ${currentVehNom}`
+      };
     }
 
     function checkO2Barcode(num) {
       const inp = document.getElementById("o2Barcode" + num);
-      const box = document.getElementById("o2BarcodeStatus" + num);
+      const statusEl = document.getElementById("o2BarcodeStatus" + num);
       const vehId = document.getElementById("o2VehicleSelect")?.value;
       const veh = vehicules.find(v => String(v.id) === String(vehId));
-      if (!inp || !box || !veh) return;
-      const cleanVal = inp.value.trim().toUpperCase();
-      const res = evaluateO2Barcode(cleanVal, veh.nom);
+      if (!inp || !statusEl) return;
+
+      const val = inp.value.trim().toUpperCase();
+      if (!val || !veh) {
+        statusEl.className = "hidden";
+        statusEl.innerHTML = "";
+        return;
+      }
+
+      const res = evaluateO2Barcode(val, veh.nom);
       if (!res) {
-        box.className = "hidden";
-        box.innerHTML = "";
+        statusEl.className = "hidden";
+        statusEl.innerHTML = "";
         return;
       }
-      const vKey = normVehKey(veh.nom);
-      const assign = getO2Assignment(vKey);
-      const prevCode = (num === 1 ? assign.b1 : assign.b2) || "";
-      const cls = res.status === "ok" ? "o2-status-ok" : (res.status === "swap" ? "o2-status-swap" : "o2-status-new");
-      box.className = `o2-barcode-status ${cls}`;
 
-      if (res.status === "new" && !prevCode) {
-        // Si aucune bouteille n'était mémorisée sur ce créneau, on mémorise directement en base
-        const cur = { ...getO2Assignment(vKey) };
-        if (num === 1) cur.b1 = cleanVal;
-        else cur.b2 = cleanVal;
-        o2Assignments[vKey] = cur;
-        saveO2AssignmentsLocal();
-        syncO2AssignmentToSupabase(vKey);
-        refreshO2SlotHeader(num, veh, cleanVal);
-        box.className = "o2-barcode-status o2-status-ok";
-        box.textContent = `✅ Bouteille mémorisée et conforme à ${veh.nom}`;
-      } else if (res.status === "new" && prevCode && prevCode.toUpperCase() !== cleanVal) {
-        box.innerHTML = `
-          <div>⚠️ Différent de la bouteille mémorisée sur ${escapeHtml(veh.nom)} (<strong>${escapeHtml(prevCode)}</strong>).</div>
-          <button type="button" class="btn btn-primary btn-sm" style="margin-top:6px; width:100%;" onclick="confirmNewO2BottleForVehicle(${num}, '${escapeHtml(cleanVal)}')">
-            🔄 Remplacer et mémoriser ${escapeHtml(cleanVal)} sur ${escapeHtml(veh.nom)}
-          </button>
-        `;
+      if (res.status === "ok") {
+        statusEl.className = "o2-barcode-status o2-status-ok";
+        statusEl.textContent = res.text;
+      } else if (res.status === "swap") {
+        statusEl.className = "o2-barcode-status o2-status-swap";
+        statusEl.textContent = res.text;
       } else {
-        box.textContent = res.text;
+        statusEl.className = "o2-barcode-status o2-status-new";
+        statusEl.innerHTML = `
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+            <span>${escapeHtml(res.text)}</span>
+            <button type="button" class="btn btn-primary btn-sm" style="padding:5px 9px; font-size:11px;" onclick="confirmNewO2BottleForVehicle(${num}, document.getElementById('o2Barcode${num}').value)">
+              💾 Mémoriser sur ${escapeHtml(veh.nom)}
+            </button>
+          </div>
+        `;
       }
     }
 
-    function renderO2PhotoSlot(num) {
-      const box = document.getElementById("o2PhotoSlot" + num);
-      if (!box) return;
-      const p = o2Photos[num];
-      box.innerHTML = `
-        <label class="photo-slot ${p ? 'filled' : ''}" style="min-height:104px;">
-          <input type="file" accept="image/*" capture="environment" onchange="onO2PhotoSelect(${num}, event)" />
-          ${p
-            ? `<img src="${p.dataUrl}" alt="Photo Bouteille ${num}" /><span class="slot-badge">✓ Photo B${num} (appuyer pour reprendre)</span>`
-            : `<span style="font-size:24px;">📷</span><span class="slot-label">Prendre en photo le code-barres B${num}</span>`
-          }
-        </label>
-      `;
+    // Prépare les versions haute netteté (normale, contrastée et pivotée à 90°) pour code-barres & OCR
+    function buildOcrCanvases(img) {
+      const maxW = 1500;
+      const scale = Math.min(1, maxW / img.width);
+      const w = Math.round(img.width * scale);
+      const h = Math.round(img.height * scale);
+
+      const normalCanvas = document.createElement("canvas");
+      normalCanvas.width = w;
+      normalCanvas.height = h;
+      const nCtx = normalCanvas.getContext("2d");
+      nCtx.drawImage(img, 0, 0, w, h);
+
+      // Version contraste renforcé pour les caractères imprimés sous le code-barres (ex: F4A46WL)
+      const contrastCanvas = document.createElement("canvas");
+      contrastCanvas.width = w;
+      contrastCanvas.height = h;
+      const cCtx = contrastCanvas.getContext("2d");
+      cCtx.filter = "grayscale(100%) contrast(165%) brightness(105%)";
+      cCtx.drawImage(img, 0, 0, w, h);
+
+      // Version pivotée à 90° si la bouteille a été photographiée verticalement
+      const rotCanvas = document.createElement("canvas");
+      rotCanvas.width = h;
+      rotCanvas.height = w;
+      const rCtx = rotCanvas.getContext("2d");
+      rCtx.translate(h / 2, w / 2);
+      rCtx.rotate(Math.PI / 2);
+      rCtx.drawImage(img, -w / 2, -h / 2, w, h);
+
+      return {
+        normalCanvas,
+        contrastCanvas,
+        rotCanvas,
+        normalUrl: normalCanvas.toDataURL("image/jpeg", 0.92),
+        contrastUrl: contrastCanvas.toDataURL("image/jpeg", 0.92),
+        rotUrl: rotCanvas.toDataURL("image/jpeg", 0.9)
+      };
     }
 
-    function setO2OcrStatus(num, type, text) {
-      const el = document.getElementById("o2OcrStatus" + num);
-      if (!el) return;
-      if (!text) {
-        el.className = "hidden";
-        el.textContent = "";
-        return;
-      }
-      const cls = type === "ok" ? "o2-status-ok" : (type === "warn" ? "o2-status-swap" : "o2-status-new");
-      el.className = `o2-barcode-status ${cls}`;
-      el.textContent = text;
+    // Score un candidat texte issu de l'OCR (priorité aux codes alphanumériques type F4A46WL)
+    function scoreOcrBarcodeCandidate(rawToken) {
+      if (!rawToken) return null;
+      // Retire les astérisques Code 39 (*F4A46WL*) et caractères parasites
+      const clean = rawToken.replace(/^\*+|\*+$/g, "").replace(/[^A-Za-z0-9-]/g, "").toUpperCase();
+      if (clean.length < 5 || clean.length > 22) return null;
+
+      // Ignore les mentions courantes d'étiquettes médicales (pression, volume, etc.)
+      if (/^\d+(BAR|ML|CL|L|KG|MG)$/.test(clean)) return null;
+      if (/^(OXYGENE|MEDICAL|MEDICINAL|AIRLIQUIDE|LINDE|MESSER|BTE|LOT|EXP)$/.test(clean)) return null;
+
+      const letters = (clean.match(/[A-Z]/g) || []).length;
+      const digits = (clean.match(/\d/g) || []).length;
+
+      // Accepte tout code alphanumérique (lettres + chiffres comme F4A46WL) OU suite d'au moins 5 chiffres
+      const isMixedAlphaNum = letters >= 1 && digits >= 1;
+      const isNumericSerial = letters === 0 && digits >= 5;
+      if (!isMixedAlphaNum && !isNumericSerial) return null;
+
+      let score = clean.length;
+      if (isMixedAlphaNum) score += 20;
+      if (clean.length >= 6 && clean.length <= 12) score += 10;
+      return { code: clean, score };
     }
 
-    // Extraction intelligente d'un code-barres (1D natif -> ZXing -> OCR Tesseract sur les chiffres imprimés)
-    async function extractBarcodeFromImage(img, highResDataUrl) {
-      // 1. API native BarcodeDetector (Android Chrome / navigateurs récents)
+    // Extraction intelligente d'un code-barres alphanumérique (1D natif -> ZXing -> OCR Tesseract)
+    async function extractBarcodeFromImage(img, prepCanvases) {
+      const prep = prepCanvases || buildOcrCanvases(img);
+
+      // 1. API native BarcodeDetector (orientation normale puis pivotée 90°)
       if ("BarcodeDetector" in window) {
         try {
           const detector = new window.BarcodeDetector({
             formats: ["code_128", "code_39", "ean_13", "ean_8", "itf", "codabar", "upc_a", "upc_e", "qr_code", "data_matrix"]
           });
-          const codes = await detector.detect(img);
-          if (codes && codes.length && codes[0].rawValue) {
-            return { code: codes[0].rawValue.trim().toUpperCase(), method: "Scan code-barres" };
+          for (const source of [img, prep.rotCanvas]) {
+            const codes = await detector.detect(source);
+            if (codes && codes.length && codes[0].rawValue) {
+              const val = codes[0].rawValue.replace(/^\*+|\*+$/g, "").trim().toUpperCase();
+              if (val) return { code: val, method: "Scan code-barres" };
+            }
           }
         } catch (e) {}
       }
 
-      // 2. Décodeur ZXing (compatible Safari iOS & tous navigateurs)
+      // 2. Décodeur ZXing avec TRY_HARDER (orientation normale puis pivotée 90°)
       if (window.ZXing && window.ZXing.BrowserMultiFormatReader) {
         try {
-          const reader = new window.ZXing.BrowserMultiFormatReader();
-          const result = await reader.decodeFromImageUrl(highResDataUrl);
-          if (result && result.getText && result.getText()) {
-            return { code: result.getText().trim().toUpperCase(), method: "Lecteur code-barres" };
+          const hints = new Map();
+          if (window.ZXing.DecodeHintType && window.ZXing.DecodeHintType.TRY_HARDER) {
+            hints.set(window.ZXing.DecodeHintType.TRY_HARDER, true);
+          }
+          const reader = new window.ZXing.BrowserMultiFormatReader(hints);
+          for (const url of [prep.normalUrl, prep.contrastUrl, prep.rotUrl]) {
+            try {
+              const result = await reader.decodeFromImageUrl(url);
+              if (result && result.getText && result.getText()) {
+                const val = result.getText().replace(/^\*+|\*+$/g, "").trim().toUpperCase();
+                if (val) return { code: val, method: "Lecteur code-barres" };
+              }
+            } catch (innerErr) {}
           }
         } catch (e) {}
       }
 
-      // 3. OCR Tesseract sur les chiffres imprimés sous le code-barres
+      // 3. OCR Tesseract sur les caractères alphanumériques imprimés sous le code-barres (ex: F4A46WL)
       if (window.Tesseract && typeof window.Tesseract.recognize === "function") {
         try {
-          const res = await window.Tesseract.recognize(highResDataUrl, "eng");
+          const res = await window.Tesseract.recognize(prep.contrastUrl, "eng", {
+            tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-*"
+          });
           const rawText = (res && res.data && res.data.text) ? res.data.text : "";
           const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-          let bestCandidate = "";
+          let best = null;
+
           for (const line of lines) {
-            // Nettoie les espaces internes entre groupes de chiffres d'un même code-barres
-            const compact = line.replace(/[^A-Za-z0-9-]/g, "").toUpperCase();
-            const digitCount = (compact.match(/\d/g) || []).length;
-            if (compact.length >= 5 && compact.length <= 24 && digitCount >= 4) {
-              if (compact.length > bestCandidate.length) {
-                bestCandidate = compact;
+            // Teste d'abord la ligne compactée (utile si OCR insère un espace entre caractères)
+            const compactLine = line.replace(/\s+/g, "");
+            const lineCand = scoreOcrBarcodeCandidate(compactLine);
+            if (lineCand && (!best || lineCand.score > best.score)) {
+              best = lineCand;
+            }
+            // Teste aussi chaque mot/bloc séparé sur la ligne (ex: "N° F4A46WL" ou "*F4A46WL*")
+            for (const part of line.split(/\s+/)) {
+              const partCand = scoreOcrBarcodeCandidate(part);
+              if (partCand && (!best || partCand.score > best.score)) {
+                best = partCand;
               }
             }
           }
-          if (bestCandidate) {
-            return { code: bestCandidate, method: "OCR chiffres" };
+
+          if (best && best.code) {
+            return { code: best.code, method: "OCR alphanumérique" };
           }
         } catch (e) {}
       }
@@ -2246,20 +2349,14 @@
     function onO2PhotoSelect(num, event) {
       const file = event.target.files[0];
       if (!file) return;
+      event.target.value = "";
       setO2OcrStatus(num, "info", "⏳ Lecture automatique du code-barres / OCR en cours...");
 
       const reader = new FileReader();
       reader.onload = function(evt) {
         const img = new Image();
         img.onload = async function() {
-          // Canvas haute netteté pour l'OCR & la détection de barres
-          const ocrCanvas = document.createElement("canvas");
-          const ocrMaxW = 1400;
-          const ocrScale = Math.min(1, ocrMaxW / img.width);
-          ocrCanvas.width = Math.round(img.width * ocrScale);
-          ocrCanvas.height = Math.round(img.height * ocrScale);
-          ocrCanvas.getContext("2d").drawImage(img, 0, 0, ocrCanvas.width, ocrCanvas.height);
-          const highResDataUrl = ocrCanvas.toDataURL("image/jpeg", 0.9);
+          const prepCanvases = buildOcrCanvases(img);
 
           // Canvas compressé avec horodatage pour l'archivage photo
           const canvas = document.createElement("canvas");
@@ -2284,7 +2381,7 @@
           }, "image/jpeg", 0.72);
 
           // Lancement automatique de la lecture code-barres / OCR
-          const detected = await extractBarcodeFromImage(img, highResDataUrl);
+          const detected = await extractBarcodeFromImage(img, prepCanvases);
           if (detected && detected.code) {
             const inp = document.getElementById("o2Barcode" + num);
             if (inp) inp.value = detected.code;
@@ -2315,7 +2412,7 @@
             }
             checkO2Barcode(num);
           } else {
-            setO2OcrStatus(num, "warn", "⚠️ Code illisible sur la photo — reprenez de plus près ou saisissez les chiffres ci-dessous.");
+            setO2OcrStatus(num, "warn", "⚠️ Code illisible sur la photo — reprenez de plus près ou saisissez les caractères ci-dessous.");
           }
         };
         img.src = evt.target.result;
@@ -2391,7 +2488,6 @@
       };
 
       // Enregistrement durable dans la table Supabase controles_medicaux (type O2_CTRL)
-      let savedRemote = false;
       if (sb) {
         try {
           const { data: insData, error } = await sb.from("controles_medicaux").insert([{
@@ -2418,9 +2514,8 @@
             }),
             alerte: Boolean(echangeDetecte || o2State[1] === "1/4" || o2State[2] === "1/4")
           }]).select();
-          if (!error) {
-            savedRemote = true;
-            if (insData && insData[0]) record.id = insData[0].id;
+          if (!error && insData && insData[0]) {
+            record.id = insData[0].id;
           }
         } catch (e) {}
       }
@@ -2504,19 +2599,15 @@
     function scanAssignBarcode(vehNom, num, event) {
       const file = event.target.files[0];
       if (!file) return;
+      event.target.value = "";
       const vKey = normVehKey(vehNom);
       showToast(`⏳ Lecture OCR B${num} pour ${vKey}...`);
       const reader = new FileReader();
       reader.onload = function(evt) {
         const img = new Image();
         img.onload = async function() {
-          const canvas = document.createElement("canvas");
-          const scale = Math.min(1, 1400 / img.width);
-          canvas.width = Math.round(img.width * scale);
-          canvas.height = Math.round(img.height * scale);
-          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-          const highRes = canvas.toDataURL("image/jpeg", 0.9);
-          const detected = await extractBarcodeFromImage(img, highRes);
+          const prepCanvases = buildOcrCanvases(img);
+          const detected = await extractBarcodeFromImage(img, prepCanvases);
           if (detected && detected.code) {
             const inp = document.getElementById(`assignB${num}_${vKey}`);
             if (inp) inp.value = detected.code;
