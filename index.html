@@ -1,0 +1,1897 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Ambulances Payan" />
+  <meta name="theme-color" content="#0A2463" />
+  <title>Ambulances PAYAN — Contrôle Flotte</title>
+  <!-- SDK Supabase v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #F1F5F9;
+      --surface: #FFFFFF;
+      --dark: #0A2463;
+      --primary: #0052B4;
+      --primary-soft: #EFF6FF;
+      --cyan: #00BEFC;
+      --cyan-soft: #E0F7FF;
+      --neon: #E8FF00;
+      --danger: #DC2626;
+      --danger-soft: #FEF2F2;
+      --success: #16A34A;
+      --success-soft: #F0FDF4;
+      --warn: #D97706;
+      --warn-soft: #FFFBEB;
+      --text: #0F172A;
+      --muted: #64748B;
+      --border: #E2E8F0;
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(180deg, #E6F7FF 0%, var(--bg) 280px);
+      min-height: 100vh;
+      color: var(--text);
+      padding-bottom: calc(40px + env(safe-area-inset-bottom));
+    }
+
+    /* En-tête PAYAN */
+    .topbar {
+      position: sticky; top: 0; z-index: 30;
+      background: linear-gradient(90deg, #071A4A 0%, var(--dark) 70%, #0052B4 100%);
+      color: #fff;
+      padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      border-bottom: 3px solid var(--neon);
+      box-shadow: 0 3px 0 var(--cyan), 0 6px 16px rgba(10,36,99,0.28);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-logo-svg {
+      height: 44px; width: 80px;
+      background: #fff; padding: 3px 6px; border-radius: 10px;
+      border: 1.5px solid var(--cyan);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.22);
+      flex-shrink: 0;
+    }
+    .brand-logo-svg svg { width: 100%; height: 100%; display: block; }
+    .brand h1 { margin: 0; font-size: 16px; font-weight: 800; line-height: 1.1; }
+    .brand small { font-size: 11px; color: #94A3B8; display: flex; align-items: center; gap: 5px; margin-top: 2px; }
+    .dot-live { width: 8px; height: 8px; border-radius: 50%; background: #22C55E; display: inline-block; }
+
+    .top-btn {
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.1);
+      color: #fff; padding: 8px 12px; border-radius: 10px;
+      font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .top-btn.active {
+      background: var(--primary);
+      border-color: var(--neon);
+      box-shadow: 0 0 0 1px rgba(232,255,0,0.35);
+    }
+
+    .container { max-width: 960px; margin: 0 auto; padding: 16px; }
+    .driver-wrap { max-width: 560px; margin: 0 auto; }
+
+    /* Cartes */
+    .card {
+      background: var(--surface); border: 1px solid #D6EEFA;
+      border-radius: var(--radius); padding: 16px; margin-bottom: 14px;
+      box-shadow: 0 2px 10px rgba(0,149,232,0.06);
+    }
+    .card-title {
+      margin: 0 0 12px; font-size: 14px; font-weight: 800;
+      text-transform: uppercase; letter-spacing: 0.4px; color: var(--muted);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+
+    /* Sélecteur Matin / Soir */
+    .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .seg-btn {
+      border: 2px solid var(--border); background: var(--bg);
+      padding: 12px; border-radius: 12px; font-size: 15px; font-weight: 800;
+      cursor: pointer; color: var(--muted); transition: 0.15s;
+    }
+    .seg-btn.active {
+      border-color: var(--cyan); background: var(--cyan-soft); color: var(--dark);
+      box-shadow: 0 2px 8px rgba(0,190,252,0.18);
+    }
+
+    /* Champs de formulaire */
+    .field { margin-bottom: 12px; }
+    .field:last-child { margin-bottom: 0; }
+    .field label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
+    input[type="text"], input[type="number"], input[type="password"], select, textarea {
+      width: 100%; padding: 12px; border: 1px solid var(--border);
+      border-radius: 12px; font-size: 15px; font-family: inherit;
+      background: #F8FAFC; color: var(--text);
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none; border-color: var(--cyan); background: #fff;
+      box-shadow: 0 0 0 3px rgba(0,190,252,0.18);
+    }
+    textarea { min-height: 76px; resize: vertical; }
+
+    /* Checklist */
+    .check-list { display: flex; flex-direction: column; gap: 8px; }
+    .check-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px;
+      background: #F8FAFC; cursor: pointer; font-size: 14px; font-weight: 600;
+    }
+    .check-item input { width: 20px; height: 20px; accent-color: var(--success); }
+
+    /* Grille Photos */
+    .photo-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .photo-slot {
+      border: 2px dashed #CBD5E1; border-radius: 14px; padding: 10px;
+      text-align: center; background: #F8FAFC; cursor: pointer;
+      position: relative; min-height: 118px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      overflow: hidden;
+    }
+    .photo-slot.filled { border-style: solid; border-color: var(--success); padding: 0; }
+    .photo-slot img { width: 100%; height: 118px; object-fit: cover; display: block; }
+    .photo-slot .slot-label { font-size: 12px; font-weight: 700; color: var(--muted); margin-top: 4px; }
+    .photo-slot.filled .slot-badge {
+      position: absolute; bottom: 6px; left: 6px; right: 6px;
+      background: rgba(15,23,42,0.75); color: #fff; font-size: 11px; font-weight: 700;
+      padding: 3px 6px; border-radius: 6px;
+    }
+    .photo-slot input { display: none; }
+
+    /* Bloc Anomalie */
+    .anomalie-toggle {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px; border-radius: 12px; border: 2px solid var(--border);
+      background: #F8FAFC; cursor: pointer; font-weight: 800; font-size: 14px;
+    }
+    .anomalie-toggle.alert { border-color: var(--danger); background: var(--danger-soft); color: var(--danger); }
+
+    .km-info {
+      margin-top: 6px; font-size: 12px; font-weight: 700; color: var(--primary);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .km-warn {
+      margin-top: 6px; padding: 8px 10px; border-radius: 10px;
+      background: var(--danger-soft); color: var(--danger);
+      border: 1px solid #FECACA; font-size: 12px; font-weight: 800;
+    }
+    .photo-slot.missing-req {
+      border-color: var(--danger);
+      background: var(--danger-soft);
+    }
+    .anomalie-photo-wrap {
+      margin-top: 10px;
+    }
+    .anomalie-photo-wrap .photo-slot {
+      min-height: 110px;
+      border-color: #FCA5A5;
+      background: #FFF7F7;
+    }
+
+    /* Boutons */
+    .btn {
+      border: none; border-radius: 12px; padding: 12px 16px;
+      font-size: 14px; font-weight: 800; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary) 0%, #0095E8 100%);
+      color: #fff; box-shadow: 0 3px 10px rgba(0,149,232,0.22);
+    }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-danger { background: var(--danger-soft); color: var(--danger); }
+    .btn-outline { background: var(--surface); border: 1px solid var(--border); color: var(--text); }
+    .btn-sm { padding: 7px 11px; font-size: 12px; border-radius: 9px; }
+
+    /* Tableau de bord Responsable */
+    .stats-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 16px; }
+    @media (max-width: 640px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+    .stat-box {
+      background: var(--surface); border: 1px solid var(--border);
+      border-top: 3px solid var(--cyan);
+      border-radius: 14px; padding: 14px;
+    }
+    .stat-box small { color: var(--muted); font-size: 12px; font-weight: 700; }
+    .stat-box .num { font-size: 26px; font-weight: 800; margin-top: 4px; }
+
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; align-items: center; }
+    .toolbar input { flex: 1; min-width: 180px; }
+
+    .report-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 14px; margin-bottom: 10px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      cursor: pointer; transition: 0.15s;
+    }
+    .report-card:hover { border-color: var(--cyan); box-shadow: 0 3px 10px rgba(0,190,252,0.12); }
+    .report-card.has-alert { border-left: 5px solid var(--danger); }
+
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 7px;
+      font-size: 11px; font-weight: 800;
+    }
+    .b-ambu { background: #DBEAFE; color: #1D4ED8; }
+    .b-vsl { background: #DCFCE7; color: #15803D; }
+    .b-taxi { background: #FEE2E2; color: #B91C1C; }
+    .fleet-ambu { border-left: 5px solid #2563EB !important; }
+    .fleet-vsl { border-left: 5px solid #16A34A !important; }
+    .fleet-taxi { border-left: 5px solid #DC2626 !important; }
+    .sel-ambu { border-left: 6px solid #2563EB !important; background-color: #EFF6FF !important; color: #1E40AF !important; font-weight: 700; }
+    .sel-vsl { border-left: 6px solid #16A34A !important; background-color: #F0FDF4 !important; color: #15803D !important; font-weight: 700; }
+    .sel-taxi { border-left: 6px solid #DC2626 !important; background-color: #FEF2F2 !important; color: #B91C1C !important; font-weight: 700; }
+    .b-ok { background: var(--success-soft); color: var(--success); }
+    .b-err { background: var(--danger-soft); color: var(--danger); }
+    .b-creneau { background: #F1F5F9; color: #475569; }
+    .b-warn { background: var(--warn-soft); color: var(--warn); }
+    .b-neon { background: var(--dark); color: var(--neon); }
+
+    /* Modales */
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(15,23,42,0.6);
+      display: none; align-items: center; justify-content: center;
+      z-index: 100; padding: 14px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      background: var(--surface); width: 100%; max-width: 640px;
+      max-height: 90vh; overflow-y: auto; border-radius: 20px; padding: 20px;
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .modal-head h3 { margin: 0; font-size: 18px; }
+    .close-btn { border: none; background: #F1F5F9; width: 34px; height: 34px; border-radius: 50%; font-size: 18px; cursor: pointer; }
+
+    .detail-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-top: 10px; }
+    .detail-photos img { width: 100%; height: 120px; object-fit: cover; border-radius: 10px; cursor: zoom-in; border: 1px solid var(--border); }
+
+    .fleet-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px;
+      margin-bottom: 8px; background: #F8FAFC;
+    }
+    .fleet-add-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px; margin-bottom: 10px;
+    }
+
+    .lightbox {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.92);
+      display: none; align-items: center; justify-content: center;
+      z-index: 200; padding: 16px;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img { max-width: 100%; max-height: 92vh; border-radius: 10px; }
+
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(80px);
+      background: var(--dark); color: #fff; padding: 12px 18px; border-radius: 12px;
+      font-size: 13px; font-weight: 700; z-index: 300; transition: 0.25s; opacity: 0;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+    .hidden { display: none !important; }
+    .empty { text-align: center; padding: 30px; color: var(--muted); }
+
+    /* Panneau Manquants du jour */
+    .missing-card {
+      background: var(--surface);
+      border: 1px solid #D6EEFA;
+      border-top: 4px solid var(--neon);
+      box-shadow: 0 2px 0 var(--cyan), 0 4px 14px rgba(10,36,99,0.06);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .missing-header {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 8px; margin-bottom: 10px;
+    }
+    .missing-header h3 {
+      margin: 0; font-size: 15px; font-weight: 800; color: var(--dark);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .missing-toggles { display: flex; gap: 6px; flex-wrap: wrap; }
+    .mini-chip {
+      border: 1px solid var(--border); background: #F8FAFC; color: var(--muted);
+      padding: 5px 10px; border-radius: 999px; font-size: 11px; font-weight: 800;
+      cursor: pointer; transition: 0.15s;
+    }
+    .mini-chip.active { background: var(--dark); color: #fff; border-color: var(--cyan); }
+    .missing-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; }
+    .missing-table { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; }
+    .missing-table th {
+      background: #F0F9FF; color: var(--dark); font-weight: 800; text-align: left;
+      padding: 9px 12px; border-bottom: 1px solid #D6EEFA; font-size: 12px; white-space: nowrap;
+    }
+    .missing-table td { padding: 9px 12px; border-bottom: 1px solid #F1F5F9; vertical-align: middle; }
+    .missing-table tr:last-child td { border-bottom: none; }
+    .missing-table tr.row-all-done td { background: #FAFDFB; color: var(--muted); }
+    .pill-ok {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: var(--success-soft); color: var(--success);
+      padding: 3px 8px; border-radius: 7px; font-size: 11px; font-weight: 800; white-space: nowrap;
+    }
+    .pill-missing {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: var(--danger-soft); color: var(--danger);
+      padding: 3px 8px; border-radius: 7px; font-size: 11px; font-weight: 800; white-space: nowrap;
+    }
+    .pill-pending {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: var(--warn-soft); color: var(--warn);
+      padding: 3px 8px; border-radius: 7px; font-size: 11px; font-weight: 800; white-space: nowrap;
+    }
+
+    /* Sous-onglets */
+    .subtabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+      margin-bottom: 14px; background: var(--surface);
+      padding: 6px; border-radius: 14px; border: 1px solid var(--border);
+      box-shadow: 0 2px 6px rgba(10,36,99,0.05);
+    }
+    .subtab-btn {
+      border: 2px solid transparent; background: transparent;
+      padding: 10px 12px; border-radius: 10px;
+      font-size: 13px; font-weight: 800; color: var(--muted);
+      cursor: pointer; transition: 0.15s;
+    }
+    .subtab-btn.active {
+      background: var(--dark); color: #fff;
+      border-bottom: 3px solid var(--neon);
+      box-shadow: 0 2px 0 var(--cyan);
+    }
+
+    /* Section Matériel Médical */
+    .card-med { border-top: 3px solid var(--cyan); }
+    .card-med .card-title { color: var(--dark); }
+
+    .o2-box {
+      background: #F8FAFC; border: 1px solid var(--border);
+      border-radius: 14px; padding: 12px; margin-bottom: 12px;
+    }
+    .o2-box:last-child { margin-bottom: 0; }
+    .o2-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 8px; font-weight: 800; font-size: 14px; color: var(--dark);
+    }
+    .o2-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+    .o2-btn {
+      border: 2px solid var(--border); background: #fff;
+      padding: 10px 4px; border-radius: 10px; font-size: 14px; font-weight: 800;
+      cursor: pointer; color: var(--muted); transition: 0.15s;
+    }
+    .o2-btn.active-low { border-color: var(--danger); background: var(--danger-soft); color: var(--danger); }
+    .o2-btn.active-mid { border-color: var(--warn); background: var(--warn-soft); color: var(--warn); }
+    .o2-btn.active-ok { border-color: var(--success); background: var(--success-soft); color: var(--success); }
+
+    /* Lignes péremptions */
+    .exp-row {
+      display: grid; grid-template-columns: 1fr 140px 38px; gap: 6px;
+      margin-bottom: 8px; align-items: center;
+    }
+    @media (max-width: 480px) {
+      .exp-row { grid-template-columns: 1fr 125px 36px; }
+    }
+    .exp-del {
+      border: none; background: var(--danger-soft); color: var(--danger);
+      height: 44px; border-radius: 10px; font-size: 16px; font-weight: 800; cursor: pointer;
+    }
+    input[type="date"] {
+      width: 100%; padding: 10px 8px; border: 1px solid var(--border);
+      border-radius: 12px; font-size: 13px; font-family: inherit;
+      background: #F8FAFC; color: var(--text);
+    }
+    input[type="date"]:focus { outline: none; border-color: var(--primary); background: #fff; }
+  </style>
+</head>
+<body>
+
+  <!-- En-tête principal -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo-svg" aria-label="Logo Ambulances PAYAN">
+        <svg viewBox="0 0 180 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="PAYAN">
+          <g transform="rotate(-18 90 50)">
+            <!-- Ombre 3D bleu clair -->
+            <text x="13" y="64" font-family="'Arial Black', Impact, 'Segoe UI', sans-serif" font-weight="900" font-style="italic" font-size="42" letter-spacing="1" fill="#0095E8" stroke="#0095E8" stroke-width="2" stroke-linejoin="round">PAYAN</text>
+            <!-- Lettrage principal bleu marine PAYAN -->
+            <text x="17" y="60" font-family="'Arial Black', Impact, 'Segoe UI', sans-serif" font-weight="900" font-style="italic" font-size="42" letter-spacing="1" fill="#002F87">PAYAN</text>
+            <!-- Trait dynamique incliné sous PAYAN -->
+            <path d="M 62 77 L 162 67 L 66 83 Z" fill="#0095E8" />
+            <path d="M 64 75 L 164 66 L 68 81 Z" fill="#002F87" />
+          </g>
+        </svg>
+      </div>
+      <div>
+        <h1>Ambulances PAYAN</h1>
+        <small id="connStatus"><span class="dot-live"></span> Connecté en direct</small>
+      </div>
+    </div>
+    <div style="display:flex; gap:6px;">
+      <button class="top-btn active" id="btnViewDriver" onclick="switchMode('driver')">Chauffeur</button>
+      <button class="top-btn" id="btnViewAdmin" onclick="requestAdmin()">Responsable 🔒</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ================= MODE CHAUFFEUR ================= -->
+    <section id="viewDriver" class="driver-wrap">
+      <div class="subtabs">
+        <button type="button" class="subtab-btn active" id="tabDrvDaily" onclick="switchDriverTab('daily')">🚑 Contrôle Quotidien</button>
+        <button type="button" class="subtab-btn" id="tabDrvMed" onclick="switchDriverTab('medical')">🏥 Matériel Médical (Hebdo)</button>
+      </div>
+
+      <!-- === SOUS-ONGLET CONTRÔLE QUOTIDIEN === -->
+      <div id="driverDailyPane">
+        <div class="card">
+          <div class="card-title">1. Prise ou fin de service</div>
+          <div class="seg">
+            <button type="button" class="seg-btn active" id="btnMatin" onclick="setCreneau('Matin')">☀️ Matin</button>
+            <button type="button" class="seg-btn" id="btnSoir" onclick="setCreneau('Soir')">🌙 Soir</button>
+          </div>
+          <div id="liveClock" style="margin-top:10px; font-size:12px; font-weight:700; color:var(--muted); text-align:center;"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">2. Chauffeur & Véhicule</div>
+          <div class="field">
+            <label>Nom du chauffeur</label>
+            <input type="text" id="driverName" placeholder="Ex: Julien M." oninput="syncDriverName(this.value)" />
+          </div>
+          <div class="field">
+            <label>Véhicule</label>
+            <select id="vehicleSelect" onchange="onDailyVehicleChange()">
+              <option value="">Chargement des véhicules...</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Kilométrage au compteur</label>
+            <input type="number" inputmode="numeric" id="kmInput" placeholder="Ex: 145230" oninput="checkKmCoherence()" />
+            <div id="lastKmInfo"></div>
+            <div id="kmWarnBox" class="km-warn hidden"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">3. Contrôle rapide</div>
+          <div class="check-list">
+            <label class="check-item"><span>Carrosserie & pare-brise OK</span><input type="checkbox" id="chkCarrosserie" checked /></label>
+            <label class="check-item"><span>Propreté cabine & cellule</span><input type="checkbox" id="chkProprete" checked /></label>
+            <label class="check-item"><span>Niveaux & aucun voyant tableau</span><input type="checkbox" id="chkVoyants" checked /></label>
+            <label class="check-item"><span>Matériel médical & oxygène OK</span><input type="checkbox" id="chkMateriel" checked /></label>
+            <label class="check-item"><span>Papiers, clés & carte carburant</span><input type="checkbox" id="chkPapiers" checked /></label>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>4. Photos du véhicule</span>
+            <span class="badge b-err">2 OBLIGATOIRES</span>
+          </div>
+          <p style="margin:0 0 10px; font-size:12px; color:var(--muted);">
+            Les 2 photos <strong>3/4 Avant</strong> et <strong>3/4 Arrière</strong> sont obligatoires pour valider le contrôle.
+          </p>
+          <div class="photo-grid" id="photoGrid"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">5. Anomalie / Remarque</div>
+          <label class="anomalie-toggle" id="anomalieBox">
+            <span>⚠️ Signaler un choc ou une anomalie</span>
+            <input type="checkbox" id="anomalieCheck" style="width:20px; height:20px;" onchange="toggleAnomalieUI()" />
+          </label>
+          <div id="anomaliePhotoWrap" class="anomalie-photo-wrap hidden">
+            <div style="font-size:12px; font-weight:700; color:var(--danger); margin-bottom:6px;">
+              📷 Photo du choc / défaut (recommandé)
+            </div>
+            <div id="anomaliePhotoSlot"></div>
+          </div>
+          <div class="field" style="margin-top:10px;">
+            <label id="commentLabel">Commentaire libre (optionnel)</label>
+            <textarea id="commentInput" placeholder="Commentaire libre (rayure aile droite, voyant AdBlue, matériel manquant...)"></textarea>
+          </div>
+        </div>
+
+        <button class="btn btn-primary" id="btnSubmit" style="width:100%; padding:16px; font-size:16px;" onclick="submitControle()">
+          📤 Envoyer le contrôle au responsable
+        </button>
+      </div>
+
+      <!-- === SOUS-ONGLET MATÉRIEL MÉDICAL HEBDO (CHAUFFEUR) === -->
+      <div id="driverMedicalPane" class="hidden">
+        <div class="card card-med">
+          <div class="card-title">
+            <span>1. Contrôle Hebdomadaire (Ambu & VSL)</span>
+            <span class="badge b-neon">HEBDO</span>
+          </div>
+          <div class="field">
+            <label>Nom du chauffeur</label>
+            <input type="text" id="medDriverName" placeholder="Ex: Julien M." oninput="syncDriverName(this.value)" />
+          </div>
+          <div class="field">
+            <label>Véhicule (Ambulances & VSL uniquement)</label>
+            <select id="medVehicleSelect" onchange="updateSelectColor('medVehicleSelect')">
+              <option value="">Chargement des véhicules...</option>
+            </select>
+          </div>
+          <div id="liveClockMed" style="margin-top:8px; font-size:12px; font-weight:700; color:var(--muted); text-align:center;"></div>
+        </div>
+
+        <div class="card card-med">
+          <div class="card-title">2. Gestion Oxygène (2 bouteilles)</div>
+
+          <div class="o2-box">
+            <div class="o2-head">
+              <span>🫧 Bouteille O₂ n°1</span>
+              <span id="o2Label1" class="badge b-ok">4/4</span>
+            </div>
+            <div class="o2-grid" id="o2Grid1">
+              <button type="button" class="o2-btn" onclick="setO2(1, '1/4')">1/4</button>
+              <button type="button" class="o2-btn" onclick="setO2(1, '2/4')">2/4</button>
+              <button type="button" class="o2-btn" onclick="setO2(1, '3/4')">3/4</button>
+              <button type="button" class="o2-btn active-ok" onclick="setO2(1, '4/4')">4/4</button>
+            </div>
+            <div class="field">
+              <label>Date de péremption Bouteille 1 (optionnel)</label>
+              <input type="date" id="o2Exp1" />
+            </div>
+          </div>
+
+          <div class="o2-box">
+            <div class="o2-head">
+              <span>🫧 Bouteille O₂ n°2</span>
+              <span id="o2Label2" class="badge b-ok">4/4</span>
+            </div>
+            <div class="o2-grid" id="o2Grid2">
+              <button type="button" class="o2-btn" onclick="setO2(2, '1/4')">1/4</button>
+              <button type="button" class="o2-btn" onclick="setO2(2, '2/4')">2/4</button>
+              <button type="button" class="o2-btn" onclick="setO2(2, '3/4')">3/4</button>
+              <button type="button" class="o2-btn active-ok" onclick="setO2(2, '4/4')">4/4</button>
+            </div>
+            <div class="field">
+              <label>Date de péremption Bouteille 2 (optionnel)</label>
+              <input type="date" id="o2Exp2" />
+            </div>
+          </div>
+        </div>
+
+        <div class="card card-med">
+          <div class="card-title">
+            <span>3. Péremptions arrivant à échéance</span>
+            <button type="button" class="btn btn-outline btn-sm" onclick="addExpiryRow()">➕ Ajouter</button>
+          </div>
+          <p style="margin:0 0 10px; font-size:12px; color:var(--muted);">
+            Indiquez le matériel médical dont la date de péremption approche (électrodes DSA, masques O₂, compresses, kit accouchement, sérum...).
+          </p>
+          <div id="expiryList"></div>
+        </div>
+
+        <div class="card card-med">
+          <div class="card-title">4. Remarque / Réapprovisionnement</div>
+          <div class="field">
+            <textarea id="medCommentInput" placeholder="Ex: Prévoir remplacement bouteille n°2, manque 2 masques haute concentration..."></textarea>
+          </div>
+        </div>
+
+        <button class="btn btn-primary" id="btnSubmitMed" style="width:100%; padding:16px; font-size:16px; border-bottom:3px solid var(--neon);" onclick="submitMedical()">
+          📤 Envoyer le contrôle matériel médical
+        </button>
+      </div>
+    </section>
+
+    <!-- ================= MODE RESPONSABLE ================= -->
+    <section id="viewAdmin" class="hidden">
+      <div class="subtabs" style="grid-template-columns: repeat(4, 1fr);">
+        <button type="button" class="subtab-btn active" id="tabAdmDaily" onclick="switchAdminTab('daily')">📋 Quotidiens</button>
+        <button type="button" class="subtab-btn" id="tabAdmMed" onclick="switchAdminTab('medical')">🏥 Médical</button>
+        <button type="button" class="subtab-btn" id="tabAdmMissing" onclick="switchAdminTab('missing')">⏳ Manquants <span id="missingTabBadge" class="badge b-err" style="margin-left:4px; display:none;">0</span></button>
+        <button type="button" class="subtab-btn" id="tabAdmFleet" onclick="switchAdminTab('fleet')">🚑 Flotte</button>
+      </div>
+
+      <div id="adminDailyPane">
+        <div class="stats-grid" id="adminStats"></div>
+
+        <div class="toolbar">
+          <input type="text" id="searchInput" placeholder="Rechercher chauffeur, véhicule, plaque..." oninput="renderAdminList()" />
+          <select id="filterType" style="width:auto;" onchange="renderAdminList()">
+            <option value="all">Tous types</option>
+            <option value="Ambulance">Ambulances</option>
+            <option value="VSL">VSL</option>
+            <option value="Taxi">Taxis</option>
+            <option value="anomalie">⚠️ Anomalies</option>
+          </select>
+          <button class="btn btn-outline btn-sm" onclick="loadAdminData()">🔄 Actualiser</button>
+          <button class="btn btn-primary btn-sm" onclick="switchAdminTab('fleet')">🚑 Gérer la flotte</button>
+        </div>
+
+        <div id="adminList"></div>
+      </div>
+
+      <!-- === SOUS-ONGLET MATÉRIEL MÉDICAL HEBDO (RESPONSABLE) === -->
+      <div id="adminMedicalPane" class="hidden">
+        <div class="stats-grid" id="medAdminStats" style="grid-template-columns: repeat(4, 1fr);"></div>
+
+        <div class="toolbar">
+          <input type="text" id="medSearchInput" placeholder="Rechercher chauffeur, véhicule, matériel..." oninput="renderMedAdminList()" />
+          <select id="medFilterType" style="width:auto;" onchange="renderMedAdminList()">
+            <option value="all">Ambu & VSL</option>
+            <option value="Ambulance">Ambulances</option>
+            <option value="VSL">VSL</option>
+            <option value="alerte">⚠️ Alertes O₂ / Péremptions</option>
+          </select>
+          <button class="btn btn-outline btn-sm" onclick="loadMedAdminData()">🔄 Actualiser</button>
+          <button class="btn btn-primary btn-sm" onclick="switchAdminTab('fleet')">🚑 Gérer la flotte</button>
+        </div>
+
+        <div id="medAdminList"></div>
+      </div>
+
+      <!-- === SOUS-ONGLET : MANQUANTS DU JOUR === -->
+      <div id="adminMissingPane" class="hidden">
+        <div class="missing-card" id="missingDailyPanel"></div>
+      </div>
+
+      <!-- === SOUS-ONGLET : GESTION DE LA FLOTTE (A1, V1, T12 & IMMATRICULATIONS) === -->
+      <div id="adminFleetPane" class="hidden">
+        <div class="card">
+          <div class="card-title">
+            <span>➕ Ajouter un véhicule</span>
+            <span class="badge b-neon">FLOTTE</span>
+          </div>
+          <div class="fleet-add-grid">
+            <div class="field" style="margin-bottom:0;">
+              <label>Code / Nom (ex: A1, V1, T12)</label>
+              <input type="text" id="newVehNom" placeholder="Ex: A1, V1, T12..." />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label>Type</label>
+              <select id="newVehType">
+                <option value="Ambulance">Ambulance</option>
+                <option value="VSL">VSL</option>
+                <option value="Taxi">Taxi</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label>Immatriculation</label>
+              <input type="text" id="newVehPlate" placeholder="Ex: AB-123-CD" />
+            </div>
+          </div>
+          <button class="btn btn-primary" style="width:100%;" onclick="addVehicle()">➕ Ajouter le véhicule</button>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>🚑 Véhicules enregistrés (<span id="fleetCountBadge">0</span>)</span>
+            <button class="btn btn-outline btn-sm" onclick="loadVehicules().then(renderFleetList)">🔄 Actualiser</button>
+          </div>
+          <div class="toolbar" style="margin-bottom:12px;">
+            <input type="text" id="fleetSearchInput" placeholder="Rechercher A1, V1, T12 ou immatriculation..." oninput="renderFleetList()" />
+            <select id="fleetTypeFilter" style="width:auto;" onchange="renderFleetList()">
+              <option value="all">Tous types</option>
+              <option value="Ambulance">🔵 Ambulances</option>
+              <option value="VSL">🟢 VSL</option>
+              <option value="Taxi">🔴 Taxis</option>
+            </select>
+          </div>
+          <div id="fleetList"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL PIN -->
+  <div class="modal-bg" id="pinModal">
+    <div class="modal" style="max-width:360px;">
+      <div class="modal-head">
+        <h3>🔒 Espace Responsable</h3>
+        <button class="close-btn" onclick="closeModal('pinModal')">✕</button>
+      </div>
+      <div class="field">
+        <label>Code PIN</label>
+        <input type="password" inputmode="numeric" id="pinInput" placeholder="••••" onkeydown="if(event.key==='Enter') verifyPin()" />
+      </div>
+      <button class="btn btn-primary" style="width:100%;" onclick="verifyPin()">Valider</button>
+    </div>
+  </div>
+
+  <!-- MODAL CONFIRMATION PERSONNALISÉE (remplace confirm()) -->
+  <div class="modal-bg" id="confirmModal">
+    <div class="modal" style="max-width:380px;">
+      <div class="modal-head">
+        <h3>Confirmation</h3>
+        <button class="close-btn" onclick="closeModal('confirmModal')">✕</button>
+      </div>
+      <p id="confirmMessage" style="margin:0 0 16px; font-size:14px; color:var(--text);"></p>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-outline" style="flex:1;" onclick="closeModal('confirmModal')">Annuler</button>
+        <button class="btn btn-danger" style="flex:1;" id="confirmOkBtn">Supprimer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DETAIL CONTROLE -->
+  <div class="modal-bg" id="detailModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="detailTitle">Détail du contrôle</h3>
+        <button class="close-btn" onclick="closeModal('detailModal')">✕</button>
+      </div>
+      <div id="detailBody"></div>
+    </div>
+  </div>
+
+  <!-- LIGHTBOX -->
+  <div class="lightbox" id="lightbox" onclick="this.classList.remove('open')">
+    <img id="lightboxImg" src="" alt="Photo agrandie" />
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // =====================================================
+    // CONFIGURATION SUPABASE (VOTRE PROJET PAYAN)
+    // =====================================================
+    const SUPABASE_URL = "https://kxuiktmqenyibysxdlrp.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_IIysygRZRa9pIxSmFjPcIg_5XZMg6Hn";
+    const CODE_PIN_RESPONSABLE = "1215";
+
+    const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+    const DRIVER_NAME_KEY = "payan_driver_name";
+
+    const PHOTO_SLOTS = [
+      { key: "trois_quart_avant", label: "3/4 Avant", required: true },
+      { key: "trois_quart_arriere", label: "3/4 Arrière", required: true }
+    ];
+
+    let creneau = new Date().getHours() < 14 ? "Matin" : "Soir";
+    let vehicules = [];
+    let editingVehicleId = null;
+    let controles = [];
+    let controlesMedicaux = [];
+    let adminUnlocked = false;
+    let capturedPhotos = {};
+    let anomaliePhoto = null;
+    let lastVehicleKm = null;
+    let highlightMissingPhotos = false;
+    let o2State = { 1: "4/4", 2: "4/4" };
+    let expiryRows = [{ materiel: "", date: "" }];
+    let missingScopeFilter = "incomplete";
+    let missingTypeFilter = "all";
+    let confirmCallback = null;
+
+    // ================= INIT =================
+    function init() {
+      setCreneau(creneau);
+      try {
+        const savedDriver = localStorage.getItem(DRIVER_NAME_KEY);
+        if (savedDriver) {
+          document.getElementById("driverName").value = savedDriver;
+          document.getElementById("medDriverName").value = savedDriver;
+        }
+      } catch (e) {}
+      renderPhotoSlots();
+      renderAnomaliePhotoSlot();
+      renderExpiryRows();
+      loadVehicules();
+      updateLiveClock();
+      setInterval(updateLiveClock, 15000);
+    }
+
+    function setCreneau(c) {
+      creneau = c;
+      const btnM = document.getElementById("btnMatin");
+      const btnS = document.getElementById("btnSoir");
+      if (btnM) btnM.classList.toggle("active", c === "Matin");
+      if (btnS) btnS.classList.toggle("active", c === "Soir");
+    }
+
+    function toggleAnomalieUI() {
+      const chk = document.getElementById("anomalieCheck");
+      const checked = chk ? chk.checked : false;
+      const box = document.getElementById("anomalieBox");
+      const photoWrap = document.getElementById("anomaliePhotoWrap");
+      const lbl = document.getElementById("commentLabel");
+      if (box) box.classList.toggle("alert", checked);
+      if (photoWrap) photoWrap.classList.toggle("hidden", !checked);
+      if (lbl) {
+        lbl.innerHTML = checked
+          ? 'Décrivez l\'anomalie <span style="color:var(--danger);">* (obligatoire)</span>'
+          : 'Commentaire libre (optionnel)';
+      }
+    }
+
+    function syncDriverName(val) {
+      const drv1 = document.getElementById("driverName");
+      const drv2 = document.getElementById("medDriverName");
+      if (drv1 && drv1.value !== val) drv1.value = val;
+      if (drv2 && drv2.value !== val) drv2.value = val;
+      try {
+        if (val.trim()) localStorage.setItem(DRIVER_NAME_KEY, val.trim());
+        else localStorage.removeItem(DRIVER_NAME_KEY);
+      } catch (e) {}
+    }
+
+    function openConfirm(message, onConfirm, okLabel = "Supprimer", okClass = "btn-danger") {
+      document.getElementById("confirmMessage").textContent = message;
+      confirmCallback = onConfirm;
+      const okBtn = document.getElementById("confirmOkBtn");
+      okBtn.textContent = okLabel;
+      okBtn.className = "btn " + okClass;
+      okBtn.style.flex = "1";
+      okBtn.onclick = async () => {
+        closeModal("confirmModal");
+        if (typeof confirmCallback === "function") {
+          await confirmCallback();
+        }
+      };
+      document.getElementById("confirmModal").classList.add("open");
+    }
+
+    function updateLiveClock() {
+      const now = new Date();
+      const heure = now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+      const date = now.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
+      const txt = `🕒 Horodatage automatique : ${date} à ${heure}`;
+      const el = document.getElementById("liveClock");
+      if (el) el.textContent = txt;
+      const elMed = document.getElementById("liveClockMed");
+      if (elMed) elMed.textContent = txt;
+    }
+
+    function switchDriverTab(tab) {
+      document.getElementById("driverDailyPane").classList.toggle("hidden", tab !== "daily");
+      document.getElementById("driverMedicalPane").classList.toggle("hidden", tab !== "medical");
+      document.getElementById("tabDrvDaily").classList.toggle("active", tab === "daily");
+      document.getElementById("tabDrvMed").classList.toggle("active", tab === "medical");
+    }
+
+    function switchAdminTab(tab) {
+      document.getElementById("adminDailyPane").classList.toggle("hidden", tab !== "daily");
+      document.getElementById("adminMedicalPane").classList.toggle("hidden", tab !== "medical");
+      document.getElementById("adminMissingPane").classList.toggle("hidden", tab !== "missing");
+      document.getElementById("adminFleetPane").classList.toggle("hidden", tab !== "fleet");
+      document.getElementById("tabAdmDaily").classList.toggle("active", tab === "daily");
+      document.getElementById("tabAdmMed").classList.toggle("active", tab === "medical");
+      document.getElementById("tabAdmMissing").classList.toggle("active", tab === "missing");
+      document.getElementById("tabAdmFleet").classList.toggle("active", tab === "fleet");
+      if (tab === "medical") loadMedAdminData();
+      if (tab === "missing") renderMissingDailyPanel();
+      if (tab === "fleet") {
+        editingVehicleId = null;
+        renderFleetList();
+      }
+    }
+
+    async function onDailyVehicleChange() {
+      updateSelectColor("vehicleSelect");
+      const vehId = document.getElementById("vehicleSelect").value;
+      const veh = vehicules.find(v => String(v.id) === String(vehId));
+      await fetchLastKmForVehicle(veh);
+    }
+
+    async function fetchLastKmForVehicle(veh) {
+      lastVehicleKm = null;
+      const infoEl = document.getElementById("lastKmInfo");
+      const warnEl = document.getElementById("kmWarnBox");
+      if (warnEl) warnEl.classList.add("hidden");
+      if (!veh || !sb) {
+        if (infoEl) infoEl.innerHTML = "";
+        return;
+      }
+      if (infoEl) infoEl.innerHTML = `<div class="km-info">⏳ Recherche du dernier kilométrage...</div>`;
+      try {
+        const { data, error } = await sb
+          .from("controles")
+          .select("kilometrage, created_at")
+          .eq("immatriculation", veh.immatriculation)
+          .order("created_at", { ascending: false })
+          .limit(1);
+
+        if (!error && data && data.length && data[0].kilometrage != null) {
+          lastVehicleKm = Number(data[0].kilometrage);
+          const dStr = data[0].created_at
+            ? new Date(data[0].created_at).toLocaleDateString("fr-FR")
+            : "";
+          if (infoEl) {
+            infoEl.innerHTML = `<div class="km-info">📍 Dernier relevé : <strong>${lastVehicleKm.toLocaleString("fr-FR")} km</strong>${dStr ? ` (${dStr})` : ""}</div>`;
+          }
+          checkKmCoherence();
+        } else if (infoEl) {
+          infoEl.innerHTML = `<div class="km-info" style="color:var(--muted);">Aucun relevé kilométrique précédent pour ce véhicule</div>`;
+        }
+      } catch (e) {
+        if (infoEl) infoEl.innerHTML = "";
+      }
+    }
+
+    function checkKmCoherence() {
+      const warnEl = document.getElementById("kmWarnBox");
+      if (!warnEl) return;
+      const raw = document.getElementById("kmInput").value.trim();
+      const km = parseInt(raw, 10);
+      if (lastVehicleKm !== null && raw && !isNaN(km) && km < lastVehicleKm) {
+        warnEl.textContent = `⚠️ Kilométrage inférieur au dernier relevé (${lastVehicleKm.toLocaleString("fr-FR")} km). Vérifiez votre saisie !`;
+        warnEl.classList.remove("hidden");
+      } else {
+        warnEl.classList.add("hidden");
+      }
+    }
+
+    async function loadVehicules() {
+      if (!sb) {
+        showToast("SDK Supabase indisponible");
+        return;
+      }
+      try {
+        const { data, error } = await sb.from("vehicules").select("*").order("nom", { ascending: true });
+        if (error) {
+          showToast("Erreur chargement véhicules");
+          return;
+        }
+        vehicules = data || [];
+        const sel = document.getElementById("vehicleSelect");
+        if (!vehicules.length) {
+          sel.innerHTML = `<option value="">Aucun véhicule configuré</option>`;
+        } else {
+          sel.innerHTML = vehicules.map(v =>
+            `<option value="${v.id}" style="${typeOptionStyle(v.type)}">${typeColorEmoji(v.type)} ${escapeHtml(v.nom)} (${escapeHtml(v.type)}) — ${escapeHtml(v.immatriculation)}</option>`
+          ).join("");
+        }
+        await onDailyVehicleChange();
+
+        const medSel = document.getElementById("medVehicleSelect");
+        const medVehs = vehicules.filter(v => v.type === "Ambulance" || v.type === "VSL");
+        if (!medVehs.length) {
+          medSel.innerHTML = `<option value="">Aucune Ambulance ou VSL configuré</option>`;
+        } else {
+          medSel.innerHTML = medVehs.map(v =>
+            `<option value="${v.id}" style="${typeOptionStyle(v.type)}">${typeColorEmoji(v.type)} ${escapeHtml(v.nom)} (${escapeHtml(v.type)}) — ${escapeHtml(v.immatriculation)}</option>`
+          ).join("");
+        }
+        updateSelectColor("medVehicleSelect");
+      } catch (err) {
+        showToast("Connexion Supabase impossible dans cet aperçu");
+      }
+    }
+
+    // ================= PHOTOS =================
+    function renderPhotoSlots() {
+      const grid = document.getElementById("photoGrid");
+      grid.innerHTML = PHOTO_SLOTS.map(s => {
+        const p = capturedPhotos[s.key];
+        const isMissing = highlightMissingPhotos && s.required && !p;
+        return `
+          <label class="photo-slot ${p ? 'filled' : ''} ${isMissing ? 'missing-req' : ''}">
+            <input type="file" accept="image/*" capture="environment" onchange="onPhotoSelect('${s.key}', event)" />
+            ${p
+              ? `<img src="${p.dataUrl}" alt="${s.label}" /><span class="slot-badge">✓ ${s.label}</span>`
+              : `<span style="font-size:26px;">📷</span><span class="slot-label">${s.label} <span style="color:var(--danger);">*</span></span>`
+            }
+          </label>
+        `;
+      }).join("");
+    }
+
+    function renderAnomaliePhotoSlot() {
+      const box = document.getElementById("anomaliePhotoSlot");
+      if (!box) return;
+      const p = anomaliePhoto;
+      box.innerHTML = `
+        <label class="photo-slot ${p ? 'filled' : ''}">
+          <input type="file" accept="image/*" capture="environment" onchange="onPhotoSelect('anomalie', event)" />
+          ${p
+            ? `<img src="${p.dataUrl}" alt="Photo du choc / défaut" /><span class="slot-badge">✓ Photo du choc / défaut</span>`
+            : `<span style="font-size:24px;">📸</span><span class="slot-label">Ajouter la photo du choc / défaut</span>`
+          }
+        </label>
+      `;
+    }
+
+    function onPhotoSelect(key, event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement("canvas");
+          const maxW = 900;
+          const scale = Math.min(1, maxW / img.width);
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          const stamp = new Date().toLocaleString("fr-FR");
+          ctx.fillStyle = "rgba(0,0,0,0.6)";
+          ctx.fillRect(canvas.width - 175, canvas.height - 28, 170, 22);
+          ctx.fillStyle = "#fff";
+          ctx.font = "bold 12px sans-serif";
+          ctx.fillText(stamp, canvas.width - 168, canvas.height - 13);
+
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.72);
+          canvas.toBlob(blob => {
+            if (key === "anomalie") {
+              anomaliePhoto = { dataUrl, blob };
+              renderAnomaliePhotoSlot();
+            } else {
+              capturedPhotos[key] = { dataUrl, blob };
+              highlightMissingPhotos = false;
+              renderPhotoSlots();
+            }
+          }, "image/jpeg", 0.72);
+        };
+        img.src = evt.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // ================= ENVOI SUPABASE (QUOTIDIEN) =================
+    async function submitControle() {
+      const chauffeur = document.getElementById("driverName").value.trim();
+      const vehId = document.getElementById("vehicleSelect").value;
+      const km = parseInt(document.getElementById("kmInput").value, 10);
+      const isAnomalie = document.getElementById("anomalieCheck").checked;
+      const commentaire = document.getElementById("commentInput").value.trim();
+
+      if (!chauffeur) { showToast("Indiquez votre nom"); return; }
+      if (!vehId) { showToast("Sélectionnez un véhicule"); return; }
+      if (!km || isNaN(km) || km <= 0) { showToast("Indiquez le kilométrage"); return; }
+
+      // Vérification stricte des 2 photos obligatoires (3/4 Avant & 3/4 Arrière)
+      const missingPhotos = PHOTO_SLOTS.filter(s => s.required && !capturedPhotos[s.key]);
+      if (missingPhotos.length > 0) {
+        highlightMissingPhotos = true;
+        renderPhotoSlots();
+        showToast("Photos obligatoires manquantes : " + missingPhotos.map(m => m.label).join(" et "));
+        return;
+      }
+
+      // Commentaire obligatoire si anomalie cochée
+      if (isAnomalie && !commentaire) {
+        showToast("⚠️ Décrivez l'anomalie dans le commentaire avant d'envoyer");
+        document.getElementById("commentInput").focus();
+        return;
+      }
+
+      // Contrôle de cohérence du kilométrage
+      if (lastVehicleKm !== null && km < lastVehicleKm) {
+        openConfirm(
+          `Le kilométrage saisi (${km.toLocaleString("fr-FR")} km) est inférieur au dernier relevé (${lastVehicleKm.toLocaleString("fr-FR")} km). Voulez-vous quand même envoyer ?`,
+          () => executeSubmitControle(chauffeur, vehId, km, isAnomalie, commentaire),
+          "Confirmer et envoyer",
+          "btn-primary"
+        );
+        return;
+      }
+
+      await executeSubmitControle(chauffeur, vehId, km, isAnomalie, commentaire);
+    }
+
+    async function executeSubmitControle(chauffeur, vehId, km, isAnomalie, commentaire) {
+      const veh = vehicules.find(v => String(v.id) === String(vehId));
+      syncDriverName(chauffeur);
+
+      const btn = document.getElementById("btnSubmit");
+      btn.disabled = true;
+      btn.textContent = "⏳ Envoi des photos sur Supabase...";
+
+      const itemsToUpload = [
+        ...PHOTO_SLOTS.map(s => ({ key: s.key, label: s.label, photo: capturedPhotos[s.key] }))
+      ];
+      if (isAnomalie && anomaliePhoto) {
+        itemsToUpload.push({ key: "anomalie", label: "Choc / Défaut", photo: anomaliePhoto });
+      }
+
+      const uploadedPhotos = [];
+      for (const item of itemsToUpload) {
+        if (!item.photo || !item.photo.blob) continue;
+        try {
+          const fileName = `${Date.now()}_${item.key}.jpg`;
+          const { error: upErr } = await sb.storage
+            .from("photos-vehicules")
+            .upload(fileName, item.photo.blob, { contentType: "image/jpeg" });
+
+          if (upErr) {
+            btn.disabled = false;
+            btn.textContent = "📤 Envoyer le contrôle au responsable";
+            showToast(`Échec upload photo (${item.label}) : ${upErr.message}`);
+            return;
+          }
+
+          const { data: pub } = sb.storage.from("photos-vehicules").getPublicUrl(fileName);
+          if (!pub || !pub.publicUrl) {
+            btn.disabled = false;
+            btn.textContent = "📤 Envoyer le contrôle au responsable";
+            showToast(`Impossible de récupérer l'URL publique (${item.label})`);
+            return;
+          }
+          uploadedPhotos.push({ label: item.label, url: pub.publicUrl });
+        } catch (e) {
+          btn.disabled = false;
+          btn.textContent = "📤 Envoyer le contrôle au responsable";
+          showToast(`Erreur réseau upload photo (${item.label})`);
+          return;
+        }
+      }
+
+      btn.textContent = "⏳ Enregistrement du contrôle...";
+
+      const checklist = {
+        carrosserie: document.getElementById("chkCarrosserie").checked,
+        proprete: document.getElementById("chkProprete").checked,
+        voyants: document.getElementById("chkVoyants").checked,
+        materiel: document.getElementById("chkMateriel").checked,
+        papiers: document.getElementById("chkPapiers").checked
+      };
+
+      const payload = {
+        chauffeur,
+        vehicule_nom: veh.nom,
+        vehicule_type: veh.type,
+        immatriculation: veh.immatriculation,
+        creneau,
+        kilometrage: km,
+        checklist,
+        anomalie: isAnomalie,
+        commentaire,
+        photos: uploadedPhotos
+      };
+
+      const { error } = await sb.from("controles").insert([payload]);
+      btn.disabled = false;
+      btn.textContent = "📤 Envoyer le contrôle au responsable";
+
+      if (error) {
+        showToast("Erreur d'envoi : " + error.message);
+        return;
+      }
+
+      // Remise à zéro complète du formulaire & de la checklist
+      capturedPhotos = {};
+      anomaliePhoto = null;
+      highlightMissingPhotos = false;
+      renderPhotoSlots();
+      renderAnomaliePhotoSlot();
+      document.getElementById("kmInput").value = "";
+      document.getElementById("commentInput").value = "";
+      document.getElementById("anomalieCheck").checked = false;
+      ["chkCarrosserie", "chkProprete", "chkVoyants", "chkMateriel", "chkPapiers"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.checked = true;
+      });
+      toggleAnomalieUI();
+      await fetchLastKmForVehicle(veh);
+      showToast("✅ Contrôle envoyé avec succès (photos enregistrées) !");
+    }
+
+    // ================= MODE RESPONSABLE =================
+    function requestAdmin() {
+      if (adminUnlocked) {
+        switchMode("admin");
+      } else {
+        document.getElementById("pinInput").value = "";
+        document.getElementById("pinModal").classList.add("open");
+        setTimeout(() => document.getElementById("pinInput").focus(), 100);
+      }
+    }
+
+    function verifyPin() {
+      if (document.getElementById("pinInput").value.trim() === CODE_PIN_RESPONSABLE) {
+        adminUnlocked = true;
+        closeModal("pinModal");
+        switchMode("admin");
+      } else {
+        showToast("Code PIN incorrect");
+      }
+    }
+
+    function switchMode(mode) {
+      document.getElementById("viewDriver").classList.toggle("hidden", mode !== "driver");
+      document.getElementById("viewAdmin").classList.toggle("hidden", mode !== "admin");
+      document.getElementById("btnViewDriver").classList.toggle("active", mode === "driver");
+      document.getElementById("btnViewAdmin").classList.toggle("active", mode === "admin");
+      if (mode === "admin") {
+        switchAdminTab("daily");
+        loadAdminData();
+      }
+    }
+
+    function setMissingScope(scope) {
+      missingScopeFilter = scope;
+      renderMissingDailyPanel();
+    }
+
+    function setMissingType(t) {
+      missingTypeFilter = t;
+      renderMissingDailyPanel();
+    }
+
+    function isSameLocalDay(isoStr, refDate) {
+      if (!isoStr) return false;
+      const d = new Date(isoStr);
+      return (
+        d.getFullYear() === refDate.getFullYear() &&
+        d.getMonth() === refDate.getMonth() &&
+        d.getDate() === refDate.getDate()
+      );
+    }
+
+    function renderMissingDailyPanel() {
+      const panel = document.getElementById("missingDailyPanel");
+      if (!panel) return;
+
+      const now = new Date();
+      const dateLabel = now.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
+      const isAfternoon = now.getHours() >= 14;
+      const todayControles = controles.filter(c => isSameLocalDay(c.created_at, now));
+
+      const rows = vehicules.map(v => {
+        const matchesVeh = c =>
+          (c.vehicule_nom && v.nom && c.vehicule_nom.trim().toLowerCase() === v.nom.trim().toLowerCase()) ||
+          (c.immatriculation && v.immatriculation && c.immatriculation.replace(/\s+/g, "").toUpperCase() === v.immatriculation.replace(/\s+/g, "").toUpperCase());
+
+        const vControles = todayControles.filter(matchesVeh);
+        const matinCtrl = vControles.find(c => (c.creneau || "").toLowerCase() === "matin");
+        const soirCtrl = vControles.find(c => (c.creneau || "").toLowerCase() === "soir");
+
+        const missingMatin = !matinCtrl;
+        const missingSoir = !soirCtrl;
+        const allDone = !missingMatin && !missingSoir;
+
+        return { vehicule: v, matinCtrl, soirCtrl, missingMatin, missingSoir, allDone };
+      });
+
+      const typeScopedRows = rows.filter(r => missingTypeFilter === "all" || r.vehicule.type === missingTypeFilter);
+      const missingMatinCount = typeScopedRows.filter(r => r.missingMatin).length;
+      const missingSoirCount = typeScopedRows.filter(r => r.missingSoir).length;
+      const incompleteCount = typeScopedRows.filter(r => !r.allDone).length;
+      const totalIncompleteAllTypes = rows.filter(r => !r.allDone).length;
+      const tabBadge = document.getElementById("missingTabBadge");
+      if (tabBadge) {
+        tabBadge.textContent = String(totalIncompleteAllTypes);
+        tabBadge.style.display = totalIncompleteAllTypes > 0 ? "inline-block" : "none";
+      }
+
+      const displayedRows = missingScopeFilter === "all"
+        ? typeScopedRows
+        : typeScopedRows.filter(r => !r.allDone);
+
+      const fmtTime = ctrl => {
+        if (!ctrl || !ctrl.created_at) return null;
+        return new Date(ctrl.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+      };
+
+      const renderSlotCell = (ctrl, isMissing, isSoir) => {
+        if (ctrl) {
+          const t = fmtTime(ctrl);
+          return `<span class="pill-ok">✓ Fait${t ? " (" + t + ")" : ""}</span>`;
+        }
+        if (isSoir && !isAfternoon) {
+          return `<span class="pill-pending">⏳ À venir (Soir)</span>`;
+        }
+        return `<span class="pill-missing">✕ Manquant</span>`;
+      };
+
+      panel.innerHTML = `
+        <div class="missing-header">
+          <div>
+            <h3>📋 Qui n'a pas fait son contrôle aujourd'hui ? <span style="font-size:12px; font-weight:700; color:var(--muted);">(${dateLabel})</span></h3>
+            <div style="font-size:12px; color:var(--muted); margin-top:3px;">
+              Sur la sélection : <strong style="color:var(--danger);">${missingMatinCount}</strong> sans ☀️ Matin •
+              <strong style="color:${isAfternoon ? 'var(--danger)' : 'var(--warn)'};">${missingSoirCount}</strong> sans 🌙 Soir
+              (${typeScopedRows.length - incompleteCount}/${typeScopedRows.length} complets)
+            </div>
+          </div>
+          <div class="missing-toggles">
+            <button type="button" class="mini-chip ${missingScopeFilter === 'incomplete' ? 'active' : ''}" onclick="setMissingScope('incomplete')">
+              ⚠️ À faire (${incompleteCount})
+            </button>
+            <button type="button" class="mini-chip ${missingScopeFilter === 'all' ? 'active' : ''}" onclick="setMissingScope('all')">
+              Tous (${typeScopedRows.length})
+            </button>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+          <button type="button" class="mini-chip ${missingTypeFilter === 'all' ? 'active' : ''}" onclick="setMissingType('all')">Tous types</button>
+          <button type="button" class="mini-chip ${missingTypeFilter === 'Ambulance' ? 'active' : ''}" onclick="setMissingType('Ambulance')">🔵 Ambulances</button>
+          <button type="button" class="mini-chip ${missingTypeFilter === 'VSL' ? 'active' : ''}" onclick="setMissingType('VSL')">🟢 VSL</button>
+          <button type="button" class="mini-chip ${missingTypeFilter === 'Taxi' ? 'active' : ''}" onclick="setMissingType('Taxi')">🔴 Taxis</button>
+        </div>
+
+        <div class="missing-table-wrap">
+          <table class="missing-table">
+            <thead>
+              <tr>
+                <th>Véhicule</th>
+                <th>Type</th>
+                <th>☀️ Matin</th>
+                <th>🌙 Soir</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${displayedRows.length ? displayedRows.map(r => `
+                <tr class="${r.allDone ? 'row-all-done' : ''}">
+                  <td><strong>${escapeHtml(r.vehicule.nom)}</strong> <span style="color:var(--muted); font-size:12px;">(${escapeHtml(r.vehicule.immatriculation)})</span></td>
+                  <td><span class="badge ${typeBadgeClass(r.vehicule.type)}">${escapeHtml(r.vehicule.type)}</span></td>
+                  <td>${renderSlotCell(r.matinCtrl, r.missingMatin, false)}</td>
+                  <td>${renderSlotCell(r.soirCtrl, r.missingSoir, true)}</td>
+                </tr>
+              `).join("") : `
+                <tr>
+                  <td colspan="4" style="text-align:center; padding:18px; color:var(--success); font-weight:800;">
+                    ✅ Tous les contrôles du jour sont à jour sur ce filtre !
+                  </td>
+                </tr>
+              `}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    async function loadAdminData() {
+      const { data, error } = await sb.from("controles").select("*").order("created_at", { ascending: false }).limit(200);
+      if (error) { showToast("Erreur chargement contrôles"); return; }
+      controles = data || [];
+      renderAdminStats();
+      renderMissingDailyPanel();
+      renderAdminList();
+    }
+
+    function renderAdminStats() {
+      const today = new Date().toISOString().slice(0, 10);
+      const todayCount = controles.filter(c => (c.created_at || "").startsWith(today)).length;
+      const anomalies = controles.filter(c => c.anomalie).length;
+      const ambus = controles.filter(c => c.vehicule_type === "Ambulance").length;
+      const vsls = controles.filter(c => c.vehicule_type === "VSL").length;
+      const taxis = controles.filter(c => c.vehicule_type === "Taxi").length;
+
+      document.getElementById("adminStats").innerHTML = `
+        <div class="stat-box"><small>Aujourd'hui</small><div class="num">${todayCount}</div></div>
+        <div class="stat-box"><small>⚠️ Anomalies</small><div class="num" style="color:${anomalies ? 'var(--danger)' : 'var(--success)'}">${anomalies}</div></div>
+        <div class="stat-box"><small>Ambulances</small><div class="num">${ambus}</div></div>
+        <div class="stat-box"><small>VSL</small><div class="num">${vsls}</div></div>
+        <div class="stat-box"><small>Taxis</small><div class="num">${taxis}</div></div>
+      `;
+    }
+
+    function renderAdminList() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const f = document.getElementById("filterType").value;
+      const list = controles.filter(c => {
+        if (f === "anomalie" && !c.anomalie) return false;
+        if ((f === "Ambulance" || f === "VSL" || f === "Taxi") && c.vehicule_type !== f) return false;
+        if (q) {
+          const hay = `${c.chauffeur} ${c.vehicule_nom} ${c.immatriculation} ${c.commentaire || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const box = document.getElementById("adminList");
+      if (!list.length) {
+        box.innerHTML = `<div class="empty">Aucun contrôle enregistré pour le moment.</div>`;
+        return;
+      }
+
+      box.innerHTML = list.map(c => {
+        const dObj = new Date(c.created_at);
+        const dateStr = dObj.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
+        const timeStr = dObj.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+        const photoCount = Array.isArray(c.photos) ? c.photos.length : 0;
+        return `
+          <div class="report-card ${c.anomalie ? 'has-alert' : ''}" onclick="openDetail('${c.id}')">
+            <div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
+                <span class="badge ${typeBadgeClass(c.vehicule_type)}">${escapeHtml(c.vehicule_nom)} • ${escapeHtml(c.vehicule_type)}</span>
+                <span class="badge b-creneau">${c.creneau === 'Matin' ? '☀️ Matin' : '🌙 Soir'} • 🕒 ${timeStr}</span>
+                <span class="badge ${c.anomalie ? 'b-err' : 'b-ok'}">${c.anomalie ? '⚠️ Anomalie' : '✓ RAS'}</span>
+              </div>
+              <div style="font-weight:800; font-size:15px;">${escapeHtml(c.chauffeur)} <span style="font-weight:500; color:var(--muted); font-size:13px;">(${escapeHtml(c.immatriculation)} • ${Number(c.kilometrage).toLocaleString('fr-FR')} km)</span></div>
+              <div style="font-size:12px; color:var(--muted); margin-top:2px;">📅 ${dateStr} à ${timeStr} • 📷 ${photoCount} photo(s) ${c.commentaire ? '• 💬 ' + escapeHtml(c.commentaire).slice(0, 50) : ''}</div>
+            </div>
+            <span style="font-size:18px; color:var(--muted);">›</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function openDetail(id) {
+      const c = controles.find(x => String(x.id) === String(id));
+      if (!c) return;
+      const dObj = new Date(c.created_at);
+      const dateStr = dObj.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
+      const timeStr = dObj.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+      const chk = c.checklist || {};
+      const photos = Array.isArray(c.photos) ? c.photos : [];
+
+      document.getElementById("detailTitle").textContent = `${c.vehicule_nom} (${c.immatriculation})`;
+      document.getElementById("detailBody").innerHTML = `
+        <div style="background:var(--primary-soft); color:var(--primary); padding:10px 12px; border-radius:10px; font-size:13px; font-weight:800; margin-bottom:10px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+          <span>${c.creneau === 'Matin' ? '☀️ Matin' : '🌙 Soir'} — Déclenché à 🕒 ${timeStr}</span>
+          <span style="font-weight:700; opacity:0.85;">📅 ${dateStr}</span>
+        </div>
+        <p style="margin:0 0 10px; font-size:13px; color:var(--muted);">
+          <strong>${escapeHtml(c.chauffeur)}</strong> • <strong>${Number(c.kilometrage).toLocaleString('fr-FR')} km</strong>
+        </p>
+        ${c.anomalie ? `<div style="background:var(--danger-soft); color:var(--danger); padding:10px; border-radius:10px; font-weight:700; margin-bottom:10px;">⚠️ Anomalie signalée</div>` : ""}
+        ${c.commentaire ? `<div style="background:#F8FAFC; padding:10px; border-radius:10px; border:1px solid var(--border); margin-bottom:10px; font-size:13px;"><strong>Commentaire :</strong> ${escapeHtml(c.commentaire)}</div>` : ""}
+        <div style="font-size:13px; margin-bottom:12px;">
+          <strong>Points contrôlés :</strong><br/>
+          ${chk.carrosserie ? '✅' : '❌'} Carrosserie &nbsp;
+          ${chk.proprete ? '✅' : '❌'} Propreté &nbsp;
+          ${chk.voyants ? '✅' : '❌'} Voyants &nbsp;
+          ${chk.materiel ? '✅' : '❌'} Matériel &nbsp;
+          ${chk.papiers ? '✅' : '❌'} Papiers
+        </div>
+        <strong>Photos (${photos.length}) :</strong>
+        <div class="detail-photos">
+          ${photos.length ? photos.map(p => `
+            <div>
+              <img src="${escapeHtml(p.url)}" alt="${escapeHtml(p.label)}" onclick="openLightbox('${escapeHtml(p.url)}')" />
+              <div style="font-size:11px; color:var(--muted); text-align:center; margin-top:3px;">${escapeHtml(p.label)}</div>
+            </div>
+          `).join("") : '<span style="font-size:13px; color:var(--muted);">Aucune photo jointe.</span>'}
+        </div>
+        <div style="display:flex; gap:8px; margin-top:16px;">
+          <button class="btn btn-outline" style="flex:1;" onclick="window.print()">🖨️ Imprimer la fiche</button>
+          <button class="btn btn-danger" onclick="deleteControle('${c.id}')">🗑️ Supprimer</button>
+        </div>
+      `;
+      document.getElementById("detailModal").classList.add("open");
+    }
+
+    function deleteControle(id) {
+      openConfirm("Supprimer définitivement cette fiche ?", async () => {
+        await sb.from("controles").delete().eq("id", id);
+        closeModal("detailModal");
+        await loadAdminData();
+        showToast("Fiche supprimée");
+      });
+    }
+
+    // ================= GESTION FLOTTE =================
+    function openFleetModal() {
+      switchAdminTab("fleet");
+    }
+
+    function startEditVehicle(id) {
+      editingVehicleId = String(id);
+      renderFleetList();
+    }
+
+    function cancelEditVehicle() {
+      editingVehicleId = null;
+      renderFleetList();
+    }
+
+    async function saveEditVehicle(id) {
+      const nom = document.getElementById("editVehNom").value.trim().toUpperCase();
+      const type = document.getElementById("editVehType").value;
+      const immatriculation = document.getElementById("editVehPlate").value.trim().toUpperCase();
+      if (!nom || !immatriculation) { showToast("Remplissez le code/nom (ex: A1) et l'immatriculation"); return; }
+
+      const { error } = await sb.from("vehicules").update({ nom, type, immatriculation }).eq("id", id);
+      if (error) { showToast("Erreur : " + error.message); return; }
+
+      editingVehicleId = null;
+      await loadVehicules();
+      renderFleetList();
+      renderMissingDailyPanel();
+      showToast(`✅ ${nom} (${immatriculation}) modifié !`);
+    }
+
+    function renderFleetList() {
+      const q = (document.getElementById("fleetSearchInput")?.value || "").trim().toLowerCase();
+      const fType = document.getElementById("fleetTypeFilter")?.value || "all";
+      const filtered = vehicules.filter(v => {
+        if (fType !== "all" && v.type !== fType) return false;
+        if (q) {
+          const hay = `${v.nom} ${v.type} ${v.immatriculation}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const countEl = document.getElementById("fleetCountBadge");
+      if (countEl) countEl.textContent = String(filtered.length);
+
+      document.getElementById("fleetList").innerHTML = filtered.map(v => {
+        if (editingVehicleId === String(v.id)) {
+          return `
+            <div class="fleet-row" style="flex-direction:column; align-items:stretch; gap:8px; border-color:var(--primary); background:#EFF6FF;">
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <div>
+                  <label style="display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:4px;">Code / Nom (A1, V1, T12...)</label>
+                  <input type="text" id="editVehNom" value="${escapeHtml(v.nom)}" placeholder="Ex: A1, V1, T12" />
+                </div>
+                <div>
+                  <label style="display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:4px;">Type</label>
+                  <select id="editVehType">
+                    <option value="Ambulance" ${v.type === 'Ambulance' ? 'selected' : ''}>Ambulance</option>
+                    <option value="VSL" ${v.type === 'VSL' ? 'selected' : ''}>VSL</option>
+                    <option value="Taxi" ${v.type === 'Taxi' ? 'selected' : ''}>Taxi</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label style="display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:4px;">Immatriculation</label>
+                <input type="text" id="editVehPlate" value="${escapeHtml(v.immatriculation)}" placeholder="Ex: AB-123-CD" />
+              </div>
+              <div style="display:flex; gap:8px;">
+                <button class="btn btn-primary btn-sm" style="flex:1;" onclick="saveEditVehicle('${v.id}')">💾 Enregistrer</button>
+                <button class="btn btn-outline btn-sm" onclick="cancelEditVehicle()">Annuler</button>
+              </div>
+            </div>
+          `;
+        }
+        return `
+          <div class="fleet-row ${fleetRowClass(v.type)}">
+            <div>
+              <strong>${escapeHtml(v.nom)}</strong> <span class="badge ${typeBadgeClass(v.type)}">${v.type}</span><br/>
+              <small style="color:var(--muted); font-weight:700;">${escapeHtml(v.immatriculation)}</small>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button class="btn btn-outline btn-sm" onclick="startEditVehicle('${v.id}')">✏️ Modifier</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteVehicle('${v.id}', '${escapeHtml(v.nom)}')" title="Supprimer">🗑️</button>
+            </div>
+          </div>
+        `;
+      }).join("") || '<div class="empty">Aucun véhicule trouvé.</div>';
+    }
+
+    async function addVehicle() {
+      const nom = document.getElementById("newVehNom").value.trim().toUpperCase();
+      const type = document.getElementById("newVehType").value;
+      const immatriculation = document.getElementById("newVehPlate").value.trim().toUpperCase();
+      if (!nom || !immatriculation) { showToast("Remplissez le code/nom (ex: A1) et l'immatriculation"); return; }
+      const { error } = await sb.from("vehicules").insert([{ nom, type, immatriculation }]);
+      if (error) { showToast("Erreur : " + error.message); return; }
+      document.getElementById("newVehNom").value = "";
+      document.getElementById("newVehPlate").value = "";
+      await loadVehicules();
+      renderFleetList();
+      renderMissingDailyPanel();
+      showToast(`✅ ${nom} (${immatriculation}) ajouté !`);
+    }
+
+    function deleteVehicle(id, nom) {
+      openConfirm(`Supprimer ${nom} de la flotte ?`, async () => {
+        await sb.from("vehicules").delete().eq("id", id);
+        await loadVehicules();
+        renderFleetList();
+        renderMissingDailyPanel();
+        showToast("Véhicule supprimé");
+      });
+    }
+
+    // ================= MATÉRIEL MÉDICAL HEBDO =================
+    function o2BadgeClass(val) {
+      if (val === "1/4") return "b-err";
+      if (val === "2/4") return "b-warn";
+      return "b-ok";
+    }
+
+    function o2BtnActiveClass(val) {
+      if (val === "1/4") return "active-low";
+      if (val === "2/4") return "active-mid";
+      return "active-ok";
+    }
+
+    function setO2(num, val) {
+      o2State[num] = val;
+      const lbl = document.getElementById("o2Label" + num);
+      lbl.textContent = val;
+      lbl.className = "badge " + o2BadgeClass(val);
+
+      const grid = document.getElementById("o2Grid" + num);
+      Array.from(grid.children).forEach(btn => {
+        btn.className = "o2-btn" + (btn.textContent === val ? " " + o2BtnActiveClass(val) : "");
+      });
+    }
+
+    function renderExpiryRows() {
+      const box = document.getElementById("expiryList");
+      box.innerHTML = expiryRows.map((r, i) => `
+        <div class="exp-row">
+          <input type="text" placeholder="Ex: Électrodes DSA, Masques O₂..." value="${escapeHtml(r.materiel)}" oninput="expiryRows[${i}].materiel = this.value" />
+          <input type="date" value="${escapeHtml(r.date)}" onchange="expiryRows[${i}].date = this.value" />
+          <button type="button" class="exp-del" onclick="removeExpiryRow(${i})" title="Retirer">✕</button>
+        </div>
+      `).join("");
+    }
+
+    function addExpiryRow() {
+      expiryRows.push({ materiel: "", date: "" });
+      renderExpiryRows();
+    }
+
+    function removeExpiryRow(i) {
+      if (expiryRows.length === 1) {
+        expiryRows = [{ materiel: "", date: "" }];
+      } else {
+        expiryRows.splice(i, 1);
+      }
+      renderExpiryRows();
+    }
+
+    function getExpiryStatus(dateStr) {
+      if (!dateStr) return null;
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const target = new Date(dateStr + "T00:00:00");
+      const diffDays = Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+      if (diffDays < 0) return { level: "expired", text: `Périmé (${Math.abs(diffDays)}j)`, cls: "b-err" };
+      if (diffDays <= 30) return { level: "soon", text: `Dans ${diffDays}j`, cls: "b-warn" };
+      return { level: "ok", text: new Date(dateStr + "T00:00:00").toLocaleDateString("fr-FR"), cls: "b-ok" };
+    }
+
+    function checkMedAlert(rec) {
+      if (rec.o2_bouteille_1 === "1/4" || rec.o2_bouteille_2 === "1/4") return true;
+      const dates = [];
+      if (rec.o2_peremption_1) dates.push(rec.o2_peremption_1);
+      if (rec.o2_peremption_2) dates.push(rec.o2_peremption_2);
+      if (Array.isArray(rec.peremptions)) {
+        rec.peremptions.forEach(p => { if (p.date) dates.push(p.date); });
+      }
+      return dates.some(d => {
+        const st = getExpiryStatus(d);
+        return st && (st.level === "expired" || st.level === "soon");
+      });
+    }
+
+    async function submitMedical() {
+      const chauffeur = document.getElementById("medDriverName").value.trim();
+      const vehId = document.getElementById("medVehicleSelect").value;
+      if (!chauffeur) { showToast("Indiquez votre nom"); return; }
+      if (!vehId) { showToast("Sélectionnez une Ambulance ou un VSL"); return; }
+
+      const veh = vehicules.find(v => String(v.id) === String(vehId));
+      syncDriverName(chauffeur);
+
+      const cleanPeremptions = expiryRows
+        .map(r => ({ materiel: (r.materiel || "").trim(), date: (r.date || "").trim() }))
+        .filter(r => r.materiel || r.date);
+
+      const o2Exp1 = document.getElementById("o2Exp1").value || null;
+      const o2Exp2 = document.getElementById("o2Exp2").value || null;
+
+      const payload = {
+        chauffeur,
+        vehicule_nom: veh.nom,
+        vehicule_type: veh.type,
+        immatriculation: veh.immatriculation,
+        o2_bouteille_1: o2State[1],
+        o2_bouteille_2: o2State[2],
+        o2_peremption_1: o2Exp1,
+        o2_peremption_2: o2Exp2,
+        peremptions: cleanPeremptions,
+        commentaire: document.getElementById("medCommentInput").value.trim(),
+        alerte: false
+      };
+      payload.alerte = checkMedAlert(payload);
+
+      const btn = document.getElementById("btnSubmitMed");
+      btn.disabled = true;
+      btn.textContent = "⏳ Envoi en cours...";
+
+      const { error } = await sb.from("controles_medicaux").insert([payload]);
+      btn.disabled = false;
+      btn.textContent = "📤 Envoyer le contrôle matériel médical";
+
+      if (error) {
+        showToast("Erreur : vérifiez la table controles_medicaux dans Supabase");
+        return;
+      }
+
+      setO2(1, "4/4");
+      setO2(2, "4/4");
+      document.getElementById("o2Exp1").value = "";
+      document.getElementById("o2Exp2").value = "";
+      document.getElementById("medCommentInput").value = "";
+      expiryRows = [{ materiel: "", date: "" }];
+      renderExpiryRows();
+      showToast("✅ Contrôle matériel médical envoyé !");
+    }
+
+    async function loadMedAdminData() {
+      const { data, error } = await sb.from("controles_medicaux").select("*").order("created_at", { ascending: false }).limit(100);
+      if (error) {
+        document.getElementById("medAdminList").innerHTML = `<div class="empty">Table <strong>controles_medicaux</strong> non trouvée dans Supabase.</div>`;
+        return;
+      }
+      controlesMedicaux = data || [];
+      renderMedAdminStats();
+      renderMedAdminList();
+    }
+
+    function renderMedAdminStats() {
+      const total = controlesMedicaux.length;
+      const lowO2 = controlesMedicaux.filter(c => c.o2_bouteille_1 === "1/4" || c.o2_bouteille_2 === "1/4").length;
+      const expAlerts = controlesMedicaux.filter(c => {
+        const dates = [c.o2_peremption_1, c.o2_peremption_2, ...(Array.isArray(c.peremptions) ? c.peremptions.map(p => p.date) : [])].filter(Boolean);
+        return dates.some(d => { const s = getExpiryStatus(d); return s && (s.level === "expired" || s.level === "soon"); });
+      }).length;
+      const ambus = controlesMedicaux.filter(c => c.vehicule_type === "Ambulance").length;
+
+      document.getElementById("medAdminStats").innerHTML = `
+        <div class="stat-box"><small>Contrôles Hebdo</small><div class="num">${total}</div></div>
+        <div class="stat-box"><small>🫧 O₂ bas (1/4)</small><div class="num" style="color:${lowO2 ? 'var(--danger)' : 'var(--success)'}">${lowO2}</div></div>
+        <div class="stat-box"><small>⏳ Péremptions</small><div class="num" style="color:${expAlerts ? 'var(--warn)' : 'var(--success)'}">${expAlerts}</div></div>
+        <div class="stat-box"><small>Ambulances</small><div class="num">${ambus}</div></div>
+      `;
+    }
+
+    function renderMedAdminList() {
+      const q = document.getElementById("medSearchInput").value.trim().toLowerCase();
+      const f = document.getElementById("medFilterType").value;
+      const list = controlesMedicaux.filter(c => {
+        const hasAlert = checkMedAlert(c);
+        if (f === "alerte" && !hasAlert) return false;
+        if ((f === "Ambulance" || f === "VSL") && c.vehicule_type !== f) return false;
+        if (q) {
+          const perStr = Array.isArray(c.peremptions) ? c.peremptions.map(p => p.materiel).join(" ") : "";
+          const hay = `${c.chauffeur} ${c.vehicule_nom} ${c.immatriculation} ${c.commentaire || ""} ${perStr}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const box = document.getElementById("medAdminList");
+      if (!list.length) {
+        box.innerHTML = `<div class="empty">Aucun contrôle matériel médical enregistré pour le moment.</div>`;
+        return;
+      }
+
+      box.innerHTML = list.map(c => {
+        const dObj = new Date(c.created_at);
+        const dateStr = dObj.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
+        const timeStr = dObj.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+        const hasAlert = checkMedAlert(c);
+        const perCount = Array.isArray(c.peremptions) ? c.peremptions.length : 0;
+        return `
+          <div class="report-card ${hasAlert ? 'has-alert' : ''}" onclick="openMedDetail('${c.id}')">
+            <div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
+                <span class="badge ${typeBadgeClass(c.vehicule_type)}">${escapeHtml(c.vehicule_nom)} • ${escapeHtml(c.vehicule_type)}</span>
+                <span class="badge ${o2BadgeClass(c.o2_bouteille_1)}">O₂ B1: ${escapeHtml(c.o2_bouteille_1)}</span>
+                <span class="badge ${o2BadgeClass(c.o2_bouteille_2)}">O₂ B2: ${escapeHtml(c.o2_bouteille_2)}</span>
+                ${perCount ? `<span class="badge b-warn">⏳ ${perCount} péremption(s)</span>` : ''}
+              </div>
+              <div style="font-weight:800; font-size:15px;">${escapeHtml(c.chauffeur)} <span style="font-weight:500; color:var(--muted); font-size:13px;">(${escapeHtml(c.immatriculation)})</span></div>
+              <div style="font-size:12px; color:var(--muted); margin-top:2px;">📅 ${dateStr} à ${timeStr} ${c.commentaire ? '• 💬 ' + escapeHtml(c.commentaire).slice(0, 50) : ''}</div>
+            </div>
+            <span style="font-size:18px; color:var(--muted);">›</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function openMedDetail(id) {
+      const c = controlesMedicaux.find(x => String(x.id) === String(id));
+      if (!c) return;
+      const dObj = new Date(c.created_at);
+      const dateStr = dObj.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
+      const timeStr = dObj.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+      const peremptions = Array.isArray(c.peremptions) ? c.peremptions : [];
+
+      const exp1 = getExpiryStatus(c.o2_peremption_1);
+      const exp2 = getExpiryStatus(c.o2_peremption_2);
+
+      document.getElementById("detailTitle").textContent = `🏥 ${c.vehicule_nom} (${c.immatriculation})`;
+      document.getElementById("detailBody").innerHTML = `
+        <div style="background:var(--dark); color:#fff; border-bottom:3px solid var(--neon); padding:10px 12px; border-radius:10px; font-size:13px; font-weight:800; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+          <span>🏥 Contrôle Hebdo Matériel Médical</span>
+          <span>📅 ${dateStr} à 🕒 ${timeStr}</span>
+        </div>
+        <p style="margin:0 0 12px; font-size:13px; color:var(--muted);">
+          Chauffeur : <strong>${escapeHtml(c.chauffeur)}</strong> • Type : <strong>${escapeHtml(c.vehicule_type)}</strong>
+        </p>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px;">
+          <div style="background:#F8FAFC; border:1px solid var(--border); border-radius:12px; padding:12px;">
+            <div style="font-size:12px; font-weight:700; color:var(--muted);">🫧 Bouteille O₂ n°1</div>
+            <div style="margin-top:6px;"><span class="badge ${o2BadgeClass(c.o2_bouteille_1)}" style="font-size:14px; padding:5px 10px;">${escapeHtml(c.o2_bouteille_1)}</span></div>
+            ${exp1 ? `<div style="margin-top:6px; font-size:12px;">Péremption : <span class="badge ${exp1.cls}">${exp1.text}</span></div>` : ''}
+          </div>
+          <div style="background:#F8FAFC; border:1px solid var(--border); border-radius:12px; padding:12px;">
+            <div style="font-size:12px; font-weight:700; color:var(--muted);">🫧 Bouteille O₂ n°2</div>
+            <div style="margin-top:6px;"><span class="badge ${o2BadgeClass(c.o2_bouteille_2)}" style="font-size:14px; padding:5px 10px;">${escapeHtml(c.o2_bouteille_2)}</span></div>
+            ${exp2 ? `<div style="margin-top:6px; font-size:12px;">Péremption : <span class="badge ${exp2.cls}">${exp2.text}</span></div>` : ''}
+          </div>
+        </div>
+
+        <div style="margin-bottom:14px;">
+          <strong style="font-size:13px;">⏳ Matériel arrivant à échéance (${peremptions.length}) :</strong>
+          <div style="margin-top:6px;">
+            ${peremptions.length ? peremptions.map(p => {
+              const st = getExpiryStatus(p.date);
+              return `<div class="fleet-row">
+                <strong>${escapeHtml(p.materiel || 'Matériel non précisé')}</strong>
+                ${st ? `<span class="badge ${st.cls}">${st.text} (${p.date})</span>` : '<span class="badge b-creneau">Sans date</span>'}
+              </div>`;
+            }).join("") : '<div style="font-size:13px; color:var(--muted); margin-top:4px;">Aucune péremption signalée.</div>'}
+          </div>
+        </div>
+
+        ${c.commentaire ? `<div style="background:#F8FAFC; padding:10px; border-radius:10px; border:1px solid var(--border); margin-bottom:12px; font-size:13px;"><strong>Remarque :</strong> ${escapeHtml(c.commentaire)}</div>` : ""}
+
+        <div style="display:flex; gap:8px; margin-top:16px;">
+          <button class="btn btn-outline" style="flex:1;" onclick="window.print()">🖨️ Imprimer la fiche</button>
+          <button class="btn btn-danger" onclick="deleteMedControle('${c.id}')">🗑️ Supprimer</button>
+        </div>
+      `;
+      document.getElementById("detailModal").classList.add("open");
+    }
+
+    function deleteMedControle(id) {
+      openConfirm("Supprimer définitivement cette fiche matériel médical ?", async () => {
+        await sb.from("controles_medicaux").delete().eq("id", id);
+        closeModal("detailModal");
+        await loadMedAdminData();
+        showToast("Fiche supprimée");
+      });
+    }
+
+    // ================= UTILITAIRES =================
+    function typeBadgeClass(type) {
+      if (type === "Ambulance") return "b-ambu";
+      if (type === "Taxi") return "b-taxi";
+      return "b-vsl";
+    }
+    function fleetRowClass(type) {
+      if (type === "Ambulance") return "fleet-ambu";
+      if (type === "Taxi") return "fleet-taxi";
+      return "fleet-vsl";
+    }
+    function typeColorEmoji(type) {
+      if (type === "Ambulance") return "🔵";
+      if (type === "Taxi") return "🔴";
+      return "🟢";
+    }
+    function typeOptionStyle(type) {
+      if (type === "Ambulance") return "color:#1D4ED8; background-color:#EFF6FF; font-weight:700;";
+      if (type === "Taxi") return "color:#B91C1C; background-color:#FEF2F2; font-weight:700;";
+      return "color:#15803D; background-color:#F0FDF4; font-weight:700;";
+    }
+    function updateSelectColor(selectId) {
+      const sel = document.getElementById(selectId);
+      if (!sel) return;
+      sel.classList.remove("sel-ambu", "sel-vsl", "sel-taxi");
+      const veh = vehicules.find(v => String(v.id) === String(sel.value));
+      if (!veh) return;
+      if (veh.type === "Ambulance") sel.classList.add("sel-ambu");
+      else if (veh.type === "Taxi") sel.classList.add("sel-taxi");
+      else sel.classList.add("sel-vsl");
+    }
+    function openLightbox(src) {
+      document.getElementById("lightboxImg").src = src;
+      document.getElementById("lightbox").classList.add("open");
+    }
+    function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+    function escapeHtml(str) {
+      return String(str || "").replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 2600);
+    }
+
+    init();
+  </script>
+</body>
+</html>
