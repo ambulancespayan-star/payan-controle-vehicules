@@ -968,11 +968,12 @@
 
   <script>
     // =====================================================
-    // CONFIGURATION SUPABASE (VOTRE PROJET PAYAN)
+    // CONFIGURATION SUPABASE & NOTIFICATIONS RESPONSABLES
     // =====================================================
     const SUPABASE_URL = "https://kxuiktmqenyibysxdlrp.supabase.co";
     const SUPABASE_KEY = "sb_publishable_IIysygRZRa9pIxSmFjPcIg_5XZMg6Hn";
     const CODE_PIN_RESPONSABLE = "1215";
+    const MANAGER_ALERT_EMAIL = "ambulances.payan@gmail.com";
 
     const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
     const DRIVER_NAME_KEY = "payan_driver_name";
@@ -1018,6 +1019,42 @@
     let missingScopeFilter = "incomplete";
     let missingTypeFilter = "all";
     let confirmCallback = null;
+
+    // ================= ENVOI ALERTE E-MAIL CIBLÉE =================
+    // Déclenché uniquement si : commentaire écrit, péremption <= 30j / dépassée,
+    // bouteille O2 à 1/4, ou échange de bouteille O2 détecté.
+    async function sendManagerEmailAlert({ subject, onglet, vehicule, chauffeur, motif, details, commentaire }) {
+      const now = new Date();
+      const dateHeure = now.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" })
+        + " à "
+        + now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+
+      try {
+        const response = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(MANAGER_ALERT_EMAIL)}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Accept": "application/json"
+          },
+          body: JSON.stringify({
+            _subject: subject,
+            _template: "table",
+            _captcha: "false",
+            Onglet: onglet,
+            Vehicule: vehicule,
+            Chauffeur: chauffeur,
+            Date_et_Heure: dateHeure,
+            Motif_Alerte: motif,
+            Details: details || "—",
+            Commentaire_Chauffeur: commentaire || "Aucun"
+          })
+        });
+        return response.ok;
+      } catch (err) {
+        console.warn("Envoi notification e-mail ignoré (réseau ou bloqueur) :", err);
+        return false;
+      }
+    }
 
     // ================= INIT =================
     function init() {
@@ -1245,7 +1282,6 @@
         }
         onMedVehicleChange();
 
-        const ambuVehs = vehicules.filter(v => v.type === "Ambulance");
         const o2Sel = document.getElementById("o2VehicleSelect");
         if (o2Sel) {
           refreshO2VehicleDropdown();
@@ -1442,13 +1478,29 @@
       };
 
       const { error } = await sb.from("controles").insert([payload]);
-      btn.disabled = false;
-      btn.textContent = "📤 Envoyer le contrôle au responsable";
-
       if (error) {
+        btn.disabled = false;
+        btn.textContent = "📤 Envoyer le contrôle au responsable";
         showToast("Erreur d'envoi : " + error.message);
         return;
       }
+
+      // Alerte e-mail ciblée uniquement si un commentaire écrit est saisi (ce qui inclut toute anomalie)
+      let mailSent = false;
+      if (commentaire) {
+        mailSent = await sendManagerEmailAlert({
+          subject: `🚨 Alerte PAYAN — ${veh.nom} (${veh.immatriculation}) — ${isAnomalie ? "Anomalie signalée" : "Commentaire chauffeur"}`,
+          onglet: "Contrôle Quotidien",
+          vehicule: `${veh.nom} — ${veh.immatriculation} (${veh.type})`,
+          chauffeur,
+          motif: isAnomalie ? "⚠️ Anomalie signalée + Commentaire" : "💬 Commentaire chauffeur",
+          details: `Créneau : ${creneau} | Kilométrage : ${km.toLocaleString("fr-FR")} km | Photos : ${uploadedPhotos.length}`,
+          commentaire
+        });
+      }
+
+      btn.disabled = false;
+      btn.textContent = "📤 Envoyer le contrôle au responsable";
 
       // Remise à zéro complète du formulaire & de la checklist
       capturedPhotos = {};
@@ -1465,7 +1517,9 @@
       });
       toggleAnomalieUI();
       await fetchLastKmForVehicle(veh);
-      showToast("✅ Contrôle envoyé avec succès (photos enregistrées) !");
+      showToast(mailSent
+        ? "✅ Contrôle envoyé + alerte e-mail transmise !"
+        : "✅ Contrôle envoyé avec succès (photos enregistrées) !");
     }
 
     // ================= MATÉRIEL MÉDICAL (7 DATES PAR AMBULANCE) =================
@@ -1866,6 +1920,7 @@
         }));
       }
 
+      const medComment = document.getElementById("medCommentInput").value.trim();
       const payload = {
         chauffeur,
         vehicule_nom: veh.nom,
@@ -1876,7 +1931,7 @@
         o2_peremption_1: null,
         o2_peremption_2: null,
         peremptions: peremptionsPayload,
-        commentaire: document.getElementById("medCommentInput").value.trim(),
+        commentaire: medComment,
         alerte: false
       };
       payload.alerte = checkMedAlert(payload);
@@ -1886,13 +1941,42 @@
       btn.textContent = "⏳ Enregistrement en cours...";
 
       const { error } = await sb.from("controles_medicaux").insert([payload]);
-      btn.disabled = false;
-      btn.textContent = "📤 Enregistrer & envoyer les dates de péremption";
-
       if (error) {
+        btn.disabled = false;
+        btn.textContent = "📤 Enregistrer & envoyer les dates de péremption";
         showToast("Erreur : vérifiez la table controles_medicaux dans Supabase");
         return;
       }
+
+      // Alerte e-mail ciblée si : péremption <= 30j / dépassée OU commentaire écrit
+      const expiringArticles = peremptionsPayload
+        .filter(p => p && p.date)
+        .map(p => ({ label: p.materiel || "Article", date: p.date, st: getExpiryStatus(p.date) }))
+        .filter(x => x.st && (x.st.level === "expired" || x.st.level === "soon"));
+
+      let mailSent = false;
+      if (expiringArticles.length > 0 || medComment) {
+        const motifs = [];
+        if (expiringArticles.length > 0) motifs.push(`⏳ Péremption proche / dépassée (${expiringArticles.length} article(s))`);
+        if (medComment) motifs.push("💬 Commentaire matériel médical");
+
+        const detailsText = expiringArticles.length > 0
+          ? expiringArticles.map(x => `${x.label} : ${x.st.text} (${x.date})`).join(" | ")
+          : "Toutes les dates renseignées sont valides (> 30 jours)";
+
+        mailSent = await sendManagerEmailAlert({
+          subject: `🚨 Alerte PAYAN — ${veh.nom} (${veh.immatriculation}) — Matériel Médical`,
+          onglet: "Matériel Médical",
+          vehicule: `${veh.nom} — ${veh.immatriculation} (${veh.type})`,
+          chauffeur,
+          motif: motifs.join(" + "),
+          details: detailsText,
+          commentaire: medComment
+        });
+      }
+
+      btn.disabled = false;
+      btn.textContent = "📤 Enregistrer & envoyer les dates de péremption";
 
       const vKey = normVehKey(veh.nom);
       if (veh.type === "Ambulance") {
@@ -1914,7 +1998,9 @@
 
       document.getElementById("medCommentInput").value = "";
       refreshMedSummaryBanner();
-      showToast(`✅ Dates de péremption mémorisées pour ${veh.nom} !`);
+      showToast(mailSent
+        ? `✅ Dates mémorisées pour ${veh.nom} + alerte e-mail transmise !`
+        : `✅ Dates de péremption mémorisées pour ${veh.nom} !`);
     }
 
     // ================= MODE RESPONSABLE =================
@@ -2502,6 +2588,7 @@
     function saveO2ControlsLocal() {
       try { localStorage.setItem(O2_CONTROLS_KEY, JSON.stringify(o2Controls)); } catch (e) {}
     }
+
     function refreshO2SlotHeader(num, veh, assignedCode, assignedLevel) {
       const expEl = document.getElementById("o2Expected" + num);
       const repBtn = document.getElementById("btnReplaceO2_" + num);
@@ -3099,8 +3186,42 @@
         await syncO2AssignmentToSupabase(vKey);
       }
 
+      // Alerte e-mail ciblée si : bouteille à 1/4, échange détecté, ou commentaire O2 saisi
+      const isLowO2 = o2State[1] === "1/4" || Boolean(code2 && o2State[2] === "1/4");
+      let mailSent = false;
+      if (isLowO2 || echangeDetecte || noteText) {
+        const motifs = [];
+        if (isLowO2) {
+          const lowList = [];
+          if (o2State[1] === "1/4") lowList.push(`B1 (${code1}) à 1/4`);
+          if (code2 && o2State[2] === "1/4") lowList.push(`B2 (${code2}) à 1/4`);
+          motifs.push(`🫧 Bouteille O₂ à 1/4 (${lowList.join(" & ")})`);
+        }
+        if (echangeDetecte) motifs.push(`🚨 Échange de bouteille détecté (${echangeDetails})`);
+        if (noteText) motifs.push("💬 Commentaire O₂");
+
+        const detailsParts = [
+          `B1 : ${code1} (${o2State[1]})`,
+          code2 ? `B2 : ${code2} (${o2State[2]})` : "",
+          bouteilleChangee ? "🔄 Bouteille remplacée par une neuve" : ""
+        ].filter(Boolean).join(" | ");
+
+        mailSent = await sendManagerEmailAlert({
+          subject: `🚨 Alerte PAYAN — ${veh.nom} (${veh.immatriculation}) — Bouteilles O2`,
+          onglet: "Bouteilles O₂",
+          vehicule: `${veh.nom} — ${veh.immatriculation} (${veh.type})`,
+          chauffeur,
+          motif: motifs.join(" + "),
+          details: detailsParts,
+          commentaire: noteText
+        });
+      }
+
       btn.disabled = false;
       btn.textContent = "📤 Envoyer le contrôle O₂";
+
+      const submittedLvl1 = o2State[1];
+      const submittedLvl2 = o2State[2];
 
       document.getElementById("o2ChangedCheck").checked = false;
       document.getElementById("o2CommentInput").value = "";
@@ -3114,7 +3235,9 @@
 
       showToast(echangeDetecte
         ? "🚨 Contrôle O₂ envoyé avec ALERTE ÉCHANGE !"
-        : `✅ Contrôle O₂ enregistré (${veh.nom} : B1 ${o2State[1]}${code2 ? " | B2 " + o2State[2] : ""}) !`);
+        : (mailSent
+          ? `✅ Contrôle O₂ enregistré + alerte e-mail transmise !`
+          : `✅ Contrôle O₂ enregistré (${veh.nom} : B1 ${submittedLvl1}${code2 ? " | B2 " + submittedLvl2 : ""}) !`));
     }
 
     async function loadO2AdminData() {
