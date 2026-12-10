@@ -688,6 +688,7 @@
             <select id="o2VehicleSelect" onchange="onO2VehicleChange()">
               <option value="">Chargement des ambulances...</option>
             </select>
+            <div id="o2VehicleAlertBanner" class="hidden"></div>
           </div>
           <div id="liveClockO2" style="margin-top:8px; font-size:12px; font-weight:700; color:var(--muted); text-align:center;"></div>
         </div>
@@ -994,6 +995,7 @@
     let o2State = { 1: "4/4", 2: "4/4" };
     let o2Photos = { 1: null, 2: null };
     let o2ReplacingSlot = { 1: false, 2: false };
+    let o2AutoResetCode = { 1: "", 2: "" };
     let o2Assignments = {};
     let o2Controls = [];
     const O2_ASSIGN_KEY = "payan_o2_assignments_v1";
@@ -1246,18 +1248,7 @@
         const ambuVehs = vehicules.filter(v => v.type === "Ambulance");
         const o2Sel = document.getElementById("o2VehicleSelect");
         if (o2Sel) {
-          const prevSelected = o2Sel.value;
-          const o2List = ambuVehs.length ? ambuVehs : vehicules.filter(v => v.type === "Ambulance" || v.type === "VSL");
-          if (!o2List.length) {
-            o2Sel.innerHTML = `<option value="">Aucune Ambulance configurée</option>`;
-          } else {
-            o2Sel.innerHTML = o2List.map(v =>
-              `<option value="${v.id}" style="${typeOptionStyle(v.type)}">${typeColorEmoji(v.type)} ${escapeHtml(v.nom)} (${escapeHtml(v.type)}) — ${escapeHtml(v.immatriculation)}</option>`
-            ).join("");
-            if (prevSelected && o2List.some(v => String(v.id) === String(prevSelected))) {
-              o2Sel.value = prevSelected;
-            }
-          }
+          refreshO2VehicleDropdown();
           onO2VehicleChange();
         }
       } catch (err) {
@@ -2335,7 +2326,66 @@
 
     function getO2Assignment(vehNom) {
       const key = normVehKey(vehNom);
-      return o2Assignments[key] || { b1: "", b2: "" };
+      const raw = o2Assignments[key] || {};
+      return {
+        b1: String(raw.b1 || "").trim().toUpperCase(),
+        b2: String(raw.b2 || "").trim().toUpperCase(),
+        n1: String(raw.n1 || "4/4").trim(),
+        n2: String(raw.n2 || "4/4").trim()
+      };
+    }
+
+    function formatO2VehicleOptionLabel(v) {
+      const assign = getO2Assignment(v.nom);
+      const alerts = [];
+      if (assign.n1 && assign.n1 !== "4/4") alerts.push(`B1: ${assign.n1}`);
+      if (assign.n2 && assign.n2 !== "4/4") alerts.push(`B2: ${assign.n2}`);
+      const base = `${typeColorEmoji(v.type)} ${v.nom} — ${v.immatriculation}`;
+      if (alerts.length > 0) {
+        return `${base} ⚠️ Attention bouteille ${alerts.join(" | ")}`;
+      }
+      return base;
+    }
+
+    function refreshO2VehicleDropdown() {
+      const o2Sel = document.getElementById("o2VehicleSelect");
+      if (!o2Sel) return;
+      const prevSelected = o2Sel.value;
+      const ambuVehs = vehicules.filter(v => v.type === "Ambulance");
+      const o2List = ambuVehs.length ? ambuVehs : vehicules.filter(v => v.type === "Ambulance" || v.type === "VSL");
+      if (!o2List.length) {
+        o2Sel.innerHTML = `<option value="">Aucune Ambulance configurée</option>`;
+        return;
+      }
+      o2Sel.innerHTML = o2List.map(v =>
+        `<option value="${v.id}" style="${typeOptionStyle(v.type)}">${escapeHtml(formatO2VehicleOptionLabel(v))}</option>`
+      ).join("");
+      if (prevSelected && o2List.some(v => String(v.id) === String(prevSelected))) {
+        o2Sel.value = prevSelected;
+      }
+    }
+
+    function renderO2VehicleAlertBanner(veh, assign) {
+      const banner = document.getElementById("o2VehicleAlertBanner");
+      if (!banner) return;
+      if (!veh || !assign) {
+        banner.className = "hidden";
+        banner.innerHTML = "";
+        return;
+      }
+      const lowItems = [];
+      if (assign.n1 && assign.n1 !== "4/4") lowItems.push(`Bouteille n°1 à <strong>${escapeHtml(assign.n1)}</strong>`);
+      if (assign.n2 && assign.n2 !== "4/4") lowItems.push(`Bouteille n°2 à <strong>${escapeHtml(assign.n2)}</strong>`);
+
+      if (!lowItems.length) {
+        banner.className = "hidden";
+        banner.innerHTML = "";
+        return;
+      }
+
+      const isCritical = assign.n1 === "1/4" || assign.n2 === "1/4";
+      banner.className = `o2-barcode-status ${isCritical ? "o2-status-swap" : "o2-status-new"}`;
+      banner.innerHTML = `${isCritical ? "🚨" : "⚠️"} <strong>Attention (${escapeHtml(veh.nom)}) :</strong> ${lowItems.join(" • ")} — niveau repris automatiquement du dernier contrôle.`;
     }
 
     function saveO2AssignmentsLocal() {
@@ -2361,7 +2411,13 @@
           o2_peremption_1: null,
           o2_peremption_2: null,
           peremptions: [],
-          commentaire: JSON.stringify({ kind: "o2_assign", b1: a.b1 || "", b2: a.b2 || "" }),
+          commentaire: JSON.stringify({
+            kind: "o2_assign",
+            b1: a.b1 || "",
+            b2: a.b2 || "",
+            n1: a.n1 || "4/4",
+            n2: a.n2 || "4/4"
+          }),
           alerte: false
         }]);
       } catch (e) {}
@@ -2396,18 +2452,24 @@
               seenAssign.add(vKey);
               o2Assignments[vKey] = {
                 b1: String(meta.b1 ?? row.o2_bouteille_1 ?? "").trim().toUpperCase(),
-                b2: String(meta.b2 ?? row.o2_bouteille_2 ?? "").trim().toUpperCase()
+                b2: String(meta.b2 ?? row.o2_bouteille_2 ?? "").trim().toUpperCase(),
+                n1: String(meta.n1 || "4/4").trim(),
+                n2: String(meta.n2 || "4/4").trim()
               };
             }
           } else if (row.vehicule_type === "O2_CTRL") {
             const c1 = String(meta.code_b1 || "").trim().toUpperCase();
             const c2 = String(meta.code_b2 || "").trim().toUpperCase();
+            const lvl1 = String(meta.niveau_b1 || "4/4").trim();
+            const lvl2 = String(meta.niveau_b2 || "4/4").trim();
             if (vKey && !seenAssign.has(vKey) && !meta.echange_detecte && (c1 || c2)) {
               seenAssign.add(vKey);
               const cur = getO2Assignment(vKey);
               o2Assignments[vKey] = {
                 b1: c1 || cur.b1 || "",
-                b2: c2 || cur.b2 || ""
+                b2: c2 || cur.b2 || "",
+                n1: c1 ? lvl1 : (cur.n1 || "4/4"),
+                n2: c2 ? lvl2 : (cur.n2 || "4/4")
               };
             }
             remoteControls.push({
@@ -2419,8 +2481,8 @@
               immatriculation: row.immatriculation,
               code_b1: c1,
               code_b2: c2,
-              niveau_b1: meta.niveau_b1 || "4/4",
-              niveau_b2: meta.niveau_b2 || "4/4",
+              niveau_b1: lvl1,
+              niveau_b2: lvl2,
               bouteille_changee: Boolean(meta.bouteille_changee),
               echange_detecte: Boolean(meta.echange_detecte),
               echange_details: meta.echange_details || "",
@@ -2433,11 +2495,156 @@
         saveO2AssignmentsLocal();
         o2Controls = remoteControls;
         saveO2ControlsLocal();
+        refreshO2VehicleDropdown();
       } catch (e) {}
     }
 
     function saveO2ControlsLocal() {
       try { localStorage.setItem(O2_CONTROLS_KEY, JSON.stringify(o2Controls)); } catch (e) {}
+    }
+    function refreshO2SlotHeader(num, veh, assignedCode, assignedLevel) {
+      const expEl = document.getElementById("o2Expected" + num);
+      const repBtn = document.getElementById("btnReplaceO2_" + num);
+      if (!veh) {
+        if (expEl) expEl.textContent = "";
+        if (repBtn) repBtn.classList.add("hidden");
+        return;
+      }
+      const lvl = assignedLevel || "4/4";
+      const lvlBadge = lvl !== "4/4"
+        ? ` — <span style="color:${lvl === '1/4' ? 'var(--danger)' : 'var(--warn)'}; font-weight:800;">⚠️ Niveau restant : ${escapeHtml(lvl)}</span>`
+        : ` — <span style="color:var(--success); font-weight:800;">Niveau : 4/4</span>`;
+
+      if (o2ReplacingSlot[num]) {
+        if (expEl) {
+          expEl.innerHTML = `🔄 <strong>Changement de bouteille B${num}</strong> — niveau mis à <strong>4/4</strong>, scannez ou saisissez le nouveau code-barres pour remplacer <strong>${escapeHtml(assignedCode || "l'ancienne")}</strong>`;
+        }
+        if (repBtn) {
+          repBtn.classList.remove("hidden");
+          repBtn.textContent = "✕ Annuler";
+        }
+      } else if (assignedCode) {
+        if (expEl) {
+          expEl.innerHTML = `📌 Bouteille en mémoire sur <strong>${escapeHtml(veh.nom)}</strong> : <strong>${escapeHtml(assignedCode)}</strong>${lvlBadge}`;
+        }
+        if (repBtn) {
+          repBtn.classList.remove("hidden");
+          repBtn.textContent = "🔄 Changer bouteille";
+        }
+      } else {
+        if (expEl) {
+          expEl.innerHTML = `ℹ️ Aucune bouteille mémorisée sur ${escapeHtml(veh.nom)} (B${num})${lvl !== "4/4" ? lvlBadge : " — prenez le code-barres en photo pour l'enregistrer"}`;
+        }
+        if (repBtn) repBtn.classList.add("hidden");
+      }
+    }
+
+    function onO2VehicleChange() {
+      updateSelectColor("o2VehicleSelect");
+      const vehId = document.getElementById("o2VehicleSelect")?.value;
+      const veh = vehicules.find(v => String(v.id) === String(vehId));
+      o2ReplacingSlot = { 1: false, 2: false };
+
+      if (!veh) {
+        renderO2VehicleAlertBanner(null, null);
+        refreshO2SlotHeader(1, null, "", "4/4");
+        refreshO2SlotHeader(2, null, "", "4/4");
+        return;
+      }
+
+      const assign = getO2Assignment(veh.nom);
+      o2AutoResetCode = { 1: assign.b1 || "", 2: assign.b2 || "" };
+
+      const inp1 = document.getElementById("o2Barcode1");
+      const inp2 = document.getElementById("o2Barcode2");
+      if (inp1) inp1.value = assign.b1 || "";
+      if (inp2) inp2.value = assign.b2 || "";
+
+      // Pré-sélectionne automatiquement le dernier niveau enregistré pour chaque bouteille
+      setO2(1, assign.n1 || "4/4");
+      setO2(2, assign.n2 || "4/4");
+
+      renderO2VehicleAlertBanner(veh, assign);
+      refreshO2SlotHeader(1, veh, assign.b1, assign.n1);
+      refreshO2SlotHeader(2, veh, assign.b2, assign.n2);
+      checkO2Barcode(1);
+      checkO2Barcode(2);
+    }
+
+    function startReplaceO2Bottle(num) {
+      const vehId = document.getElementById("o2VehicleSelect")?.value;
+      const veh = vehicules.find(v => String(v.id) === String(vehId));
+      if (!veh) return;
+      const assign = getO2Assignment(veh.nom);
+      const currentCode = num === 1 ? assign.b1 : assign.b2;
+      const currentLevel = num === 1 ? assign.n1 : assign.n2;
+
+      if (o2ReplacingSlot[num]) {
+        o2ReplacingSlot[num] = false;
+        o2AutoResetCode[num] = currentCode || "";
+        const inp = document.getElementById("o2Barcode" + num);
+        if (inp) inp.value = currentCode || "";
+        setO2(num, currentLevel || "4/4");
+        if (!o2ReplacingSlot[1] && !o2ReplacingSlot[2]) {
+          const chk = document.getElementById("o2ChangedCheck");
+          if (chk) chk.checked = false;
+        }
+        refreshO2SlotHeader(num, veh, currentCode, currentLevel);
+        checkO2Barcode(num);
+        return;
+      }
+
+      o2ReplacingSlot[num] = true;
+      o2AutoResetCode[num] = "";
+      const inp = document.getElementById("o2Barcode" + num);
+      if (inp) inp.value = "";
+      o2Photos[num] = null;
+      renderO2PhotoSlot(num);
+      setO2OcrStatus(num, "", "");
+
+      // Remise automatique à 4/4 dès qu'on initie un changement de bouteille
+      setO2(num, "4/4");
+      const chk = document.getElementById("o2ChangedCheck");
+      if (chk) chk.checked = true;
+
+      refreshO2SlotHeader(num, veh, currentCode, "4/4");
+      checkO2Barcode(num);
+      const inpFocus = document.getElementById("o2Barcode" + num);
+      if (inpFocus) inpFocus.focus();
+    }
+
+    async function confirmNewO2BottleForVehicle(num, newCode) {
+      const vehId = document.getElementById("o2VehicleSelect")?.value;
+      const veh = vehicules.find(v => String(v.id) === String(vehId));
+      const clean = String(newCode || "").trim().toUpperCase();
+      if (!veh || !clean) return;
+
+      const vKey = normVehKey(veh.nom);
+      const cur = { ...getO2Assignment(vKey) };
+      if (num === 1) {
+        cur.b1 = clean;
+        cur.n1 = "4/4";
+      } else {
+        cur.b2 = clean;
+        cur.n2 = "4/4";
+      }
+      o2Assignments[vKey] = cur;
+      o2AutoResetCode[num] = clean;
+      saveO2AssignmentsLocal();
+      await syncO2AssignmentToSupabase(vKey);
+
+      o2ReplacingSlot[num] = false;
+      const inp = document.getElementById("o2Barcode" + num);
+      if (inp) inp.value = clean;
+      setO2(num, "4/4");
+      const chk = document.getElementById("o2ChangedCheck");
+      if (chk) chk.checked = true;
+
+      refreshO2VehicleDropdown();
+      renderO2VehicleAlertBanner(veh, cur);
+      refreshO2SlotHeader(num, veh, clean, "4/4");
+      checkO2Barcode(num);
+      showToast(`✅ Nouvelle bouteille ${clean} mémorisée sur ${veh.nom} (niveau 4/4) !`);
     }
 
     function renderO2PhotoSlot(num) {
@@ -2445,11 +2652,11 @@
       if (!box) return;
       const p = o2Photos[num];
       box.innerHTML = `
-        <label class="photo-slot ${p ? 'filled' : ''}" style="min-height:96px;">
+        <label class="photo-slot ${p ? 'filled' : ''}" style="min-height:105px;">
           <input type="file" accept="image/*" capture="environment" onchange="onO2PhotoSelect(${num}, event)" />
           ${p
-            ? `<img src="${p.dataUrl}" alt="Code-barres B${num}" style="height:96px;" /><span class="slot-badge">✓ Photo B${num} (reprendre)</span>`
-            : `<span style="font-size:22px;">📷</span><span class="slot-label">Prendre en photo le code-barres B${num}</span>`
+            ? `<img src="${p.dataUrl}" alt="Code-barres B${num}" style="height:105px;" /><span class="slot-badge">✓ Photo B${num}</span>`
+            : `<span style="font-size:24px;">📷</span><span class="slot-label">Photo du code-barres B${num}</span>`
           }
         </label>
       `;
@@ -2471,122 +2678,6 @@
         el.className = "o2-barcode-status o2-status-info";
       }
       el.textContent = text;
-    }
-
-    function refreshO2SlotHeader(num, veh, assignedCode) {
-      const expEl = document.getElementById("o2Expected" + num);
-      const repBtn = document.getElementById("btnReplaceO2_" + num);
-      if (!veh) {
-        if (expEl) expEl.textContent = "";
-        if (repBtn) repBtn.classList.add("hidden");
-        return;
-      }
-      if (o2ReplacingSlot[num]) {
-        if (expEl) {
-          expEl.innerHTML = `🔄 <strong>Changement de bouteille B${num}</strong> — prenez en photo le nouveau code-barres pour remplacer <strong>${escapeHtml(assignedCode || "l'ancienne")}</strong>`;
-        }
-        if (repBtn) {
-          repBtn.classList.remove("hidden");
-          repBtn.textContent = "✕ Annuler";
-        }
-      } else if (assignedCode) {
-        if (expEl) {
-          expEl.innerHTML = `📌 Bouteille en mémoire sur <strong>${escapeHtml(veh.nom)}</strong> : <strong>${escapeHtml(assignedCode)}</strong> (conservée jusqu'au prochain changement)`;
-        }
-        if (repBtn) {
-          repBtn.classList.remove("hidden");
-          repBtn.textContent = "🔄 Changer bouteille";
-        }
-      } else {
-        if (expEl) {
-          expEl.innerHTML = `ℹ️ Aucune bouteille mémorisée sur ${escapeHtml(veh.nom)} (B${num}) — prenez le code-barres en photo pour l'enregistrer`;
-        }
-        if (repBtn) repBtn.classList.add("hidden");
-      }
-    }
-
-    function onO2VehicleChange() {
-      updateSelectColor("o2VehicleSelect");
-      const vehId = document.getElementById("o2VehicleSelect")?.value;
-      const veh = vehicules.find(v => String(v.id) === String(vehId));
-      o2ReplacingSlot = { 1: false, 2: false };
-
-      if (!veh) {
-        refreshO2SlotHeader(1, null, "");
-        refreshO2SlotHeader(2, null, "");
-        return;
-      }
-
-      const assign = getO2Assignment(veh.nom);
-      const inp1 = document.getElementById("o2Barcode1");
-      const inp2 = document.getElementById("o2Barcode2");
-      if (inp1) inp1.value = assign.b1 || "";
-      if (inp2) inp2.value = assign.b2 || "";
-
-      refreshO2SlotHeader(1, veh, assign.b1);
-      refreshO2SlotHeader(2, veh, assign.b2);
-      checkO2Barcode(1);
-      checkO2Barcode(2);
-    }
-
-    function startReplaceO2Bottle(num) {
-      const vehId = document.getElementById("o2VehicleSelect")?.value;
-      const veh = vehicules.find(v => String(v.id) === String(vehId));
-      if (!veh) return;
-      const assign = getO2Assignment(veh.nom);
-      const currentCode = num === 1 ? assign.b1 : assign.b2;
-
-      if (o2ReplacingSlot[num]) {
-        o2ReplacingSlot[num] = false;
-        const inp = document.getElementById("o2Barcode" + num);
-        if (inp) inp.value = currentCode || "";
-        if (!o2ReplacingSlot[1] && !o2ReplacingSlot[2]) {
-          const chk = document.getElementById("o2ChangedCheck");
-          if (chk) chk.checked = false;
-        }
-        refreshO2SlotHeader(num, veh, currentCode);
-        checkO2Barcode(num);
-        return;
-      }
-
-      o2ReplacingSlot[num] = true;
-      const inp = document.getElementById("o2Barcode" + num);
-      if (inp) inp.value = "";
-      o2Photos[num] = null;
-      renderO2PhotoSlot(num);
-      setO2OcrStatus(num, "", "");
-      const chk = document.getElementById("o2ChangedCheck");
-      if (chk) chk.checked = true;
-
-      refreshO2SlotHeader(num, veh, currentCode);
-      checkO2Barcode(num);
-      const inpFocus = document.getElementById("o2Barcode" + num);
-      if (inpFocus) inpFocus.focus();
-    }
-
-    async function confirmNewO2BottleForVehicle(num, newCode) {
-      const vehId = document.getElementById("o2VehicleSelect")?.value;
-      const veh = vehicules.find(v => String(v.id) === String(vehId));
-      const clean = String(newCode || "").trim().toUpperCase();
-      if (!veh || !clean) return;
-
-      const vKey = normVehKey(veh.nom);
-      const cur = { ...getO2Assignment(vKey) };
-      if (num === 1) cur.b1 = clean;
-      else cur.b2 = clean;
-      o2Assignments[vKey] = cur;
-      saveO2AssignmentsLocal();
-      await syncO2AssignmentToSupabase(vKey);
-
-      o2ReplacingSlot[num] = false;
-      const inp = document.getElementById("o2Barcode" + num);
-      if (inp) inp.value = clean;
-      const chk = document.getElementById("o2ChangedCheck");
-      if (chk) chk.checked = true;
-
-      refreshO2SlotHeader(num, veh, clean);
-      checkO2Barcode(num);
-      showToast(`✅ Nouveau code-barres ${clean} mémorisé sur ${veh.nom} !`);
     }
 
     function evaluateO2Barcode(code, currentVehNom) {
@@ -2647,10 +2738,21 @@
         statusEl.className = "o2-barcode-status o2-status-swap";
         statusEl.textContent = res.text;
       } else {
+        // Dès qu'un nouveau numéro de code-barres est saisi/scanné, passage automatique à 4/4
+        if (o2AutoResetCode[num] !== val) {
+          o2AutoResetCode[num] = val;
+          setO2(num, "4/4");
+          const assign = getO2Assignment(veh.nom);
+          const prevCode = num === 1 ? assign.b1 : assign.b2;
+          if (prevCode && prevCode !== val) {
+            const chk = document.getElementById("o2ChangedCheck");
+            if (chk) chk.checked = true;
+          }
+        }
         statusEl.className = "o2-barcode-status o2-status-new";
         statusEl.innerHTML = `
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-            <span>${escapeHtml(res.text)}</span>
+            <span>${escapeHtml(res.text)} (niveau mis à <strong>4/4</strong>)</span>
             <button type="button" class="btn btn-primary btn-sm" style="padding:5px 9px; font-size:11px;" onclick="confirmNewO2BottleForVehicle(${num}, document.getElementById('o2Barcode${num}').value)">
               💾 Mémoriser sur ${escapeHtml(veh.nom)}
             </button>
@@ -2832,21 +2934,40 @@
             const veh = vehicules.find(v => String(v.id) === String(vehId));
             const evalRes = veh ? evaluateO2Barcode(detected.code, veh.nom) : null;
             const vKey = veh ? normVehKey(veh.nom) : "";
-            const assign = veh ? getO2Assignment(vKey) : { b1: "", b2: "" };
+            const assign = veh ? getO2Assignment(vKey) : { b1: "", b2: "", n1: "4/4", n2: "4/4" };
             const prevCode = num === 1 ? assign.b1 : assign.b2;
-            const isChangedMode = o2ReplacingSlot[num] || document.getElementById("o2ChangedCheck")?.checked;
+            const isDifferentBottle = Boolean(prevCode && prevCode.toUpperCase() !== detected.code);
+            const isChangedMode = o2ReplacingSlot[num] || isDifferentBottle || document.getElementById("o2ChangedCheck")?.checked;
 
             if (veh && evalRes && evalRes.status !== "swap" && (!prevCode || isChangedMode || prevCode.toUpperCase() === detected.code)) {
               const updated = { ...getO2Assignment(vKey) };
-              if (num === 1) updated.b1 = detected.code;
-              else updated.b2 = detected.code;
+              const newLevel = (!prevCode || isChangedMode) ? "4/4" : (num === 1 ? updated.n1 : updated.n2);
+              if (num === 1) {
+                updated.b1 = detected.code;
+                updated.n1 = newLevel;
+              } else {
+                updated.b2 = detected.code;
+                updated.n2 = newLevel;
+              }
               o2Assignments[vKey] = updated;
+              o2AutoResetCode[num] = detected.code;
               saveO2AssignmentsLocal();
               await syncO2AssignmentToSupabase(vKey);
+
+              if (!prevCode || isChangedMode) {
+                setO2(num, "4/4");
+                if (isDifferentBottle) {
+                  const chk = document.getElementById("o2ChangedCheck");
+                  if (chk) chk.checked = true;
+                }
+              }
+
               o2ReplacingSlot[num] = false;
-              refreshO2SlotHeader(num, veh, detected.code);
-              setO2OcrStatus(num, "ok", `✅ Code lu (${detected.method}) et mémorisé sur ${veh.nom} : ${detected.code}`);
-              showToast(`✅ ${detected.code} mémorisé sur ${veh.nom} !`);
+              refreshO2VehicleDropdown();
+              renderO2VehicleAlertBanner(veh, updated);
+              refreshO2SlotHeader(num, veh, detected.code, newLevel);
+              setO2OcrStatus(num, "ok", `✅ Code lu (${detected.method}) et mémorisé sur ${veh.nom} : ${detected.code}${(!prevCode || isChangedMode) ? " (niveau 4/4)" : ""}`);
+              showToast(`✅ ${detected.code} mémorisé sur ${veh.nom} (${newLevel}) !`);
             } else {
               setO2OcrStatus(num, evalRes && evalRes.status === "swap" ? "warn" : "ok", `📷 Code lu (${detected.method}) : ${detected.code}`);
               showToast(`📷 Code-barres B${num} détecté : ${detected.code}`);
@@ -2965,8 +3086,14 @@
 
       if (!echangeDetecte) {
         const curAssign = { ...getO2Assignment(vKey) };
-        if (code1) curAssign.b1 = code1;
-        if (code2) curAssign.b2 = code2;
+        if (code1) {
+          curAssign.b1 = code1;
+          curAssign.n1 = o2State[1];
+        }
+        if (code2) {
+          curAssign.b2 = code2;
+          curAssign.n2 = o2State[2];
+        }
         o2Assignments[vKey] = curAssign;
         saveO2AssignmentsLocal();
         await syncO2AssignmentToSupabase(vKey);
@@ -2975,8 +3102,6 @@
       btn.disabled = false;
       btn.textContent = "📤 Envoyer le contrôle O₂";
 
-      setO2(1, "4/4");
-      setO2(2, "4/4");
       document.getElementById("o2ChangedCheck").checked = false;
       document.getElementById("o2CommentInput").value = "";
       o2Photos = { 1: null, 2: null };
@@ -2984,11 +3109,12 @@
       renderO2PhotoSlot(2);
       setO2OcrStatus(1, "", "");
       setO2OcrStatus(2, "", "");
+      refreshO2VehicleDropdown();
       onO2VehicleChange();
 
       showToast(echangeDetecte
         ? "🚨 Contrôle O₂ envoyé avec ALERTE ÉCHANGE !"
-        : `✅ Contrôle O₂ enregistré (codes mémorisés sur ${veh.nom}) !`);
+        : `✅ Contrôle O₂ enregistré (${veh.nom} : B1 ${o2State[1]}${code2 ? " | B2 " + o2State[2] : ""}) !`);
     }
 
     async function loadO2AdminData() {
@@ -3011,8 +3137,12 @@
         const a = getO2Assignment(vKey);
         return `
           <div class="fleet-row fleet-ambu" style="flex-direction:column; align-items:stretch; gap:8px;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <div><strong>${escapeHtml(v.nom)}</strong> <small style="color:var(--muted);">(${escapeHtml(v.immatriculation)})</small></div>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+              <div>
+                <strong>${escapeHtml(v.nom)}</strong> <small style="color:var(--muted);">(${escapeHtml(v.immatriculation)})</small>
+                <span class="badge ${o2BadgeClass(a.n1)}" style="margin-left:4px;">B1: ${escapeHtml(a.n1)}</span>
+                <span class="badge ${o2BadgeClass(a.n2)}">B2: ${escapeHtml(a.n2)}</span>
+              </div>
               <button type="button" class="btn btn-primary btn-sm" onclick="saveO2Assignment('${escapeHtml(vKey)}')">💾 Enregistrer</button>
             </div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
@@ -3062,11 +3192,15 @@
 
     async function saveO2Assignment(vehNom) {
       const vKey = normVehKey(vehNom);
+      const prev = getO2Assignment(vKey);
       const b1 = (document.getElementById("assignB1_" + vKey)?.value || "").trim().toUpperCase();
       const b2 = (document.getElementById("assignB2_" + vKey)?.value || "").trim().toUpperCase();
-      o2Assignments[vKey] = { b1, b2 };
+      const n1 = b1 && b1 !== prev.b1 ? "4/4" : (prev.n1 || "4/4");
+      const n2 = b2 && b2 !== prev.b2 ? "4/4" : (prev.n2 || "4/4");
+      o2Assignments[vKey] = { b1, b2, n1, n2 };
       saveO2AssignmentsLocal();
       await syncO2AssignmentToSupabase(vKey);
+      refreshO2VehicleDropdown();
       renderO2Assignments();
       onO2VehicleChange();
       showToast(`✅ Codes-barres O₂ enregistrés pour ${vKey}`);
