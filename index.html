@@ -410,24 +410,111 @@
     .o2-btn.active-mid { border-color: var(--warn); background: var(--warn-soft); color: var(--warn); }
     .o2-btn.active-ok { border-color: var(--success); background: var(--success-soft); color: var(--success); }
 
-    /* Lignes péremptions */
-    .exp-row {
-      display: grid; grid-template-columns: 1fr 140px 38px; gap: 6px;
-      margin-bottom: 8px; align-items: center;
-    }
-    @media (max-width: 480px) {
-      .exp-row { grid-template-columns: 1fr 125px 36px; }
-    }
-    .exp-del {
-      border: none; background: var(--danger-soft); color: var(--danger);
-      height: 44px; border-radius: 10px; font-size: 16px; font-weight: 800; cursor: pointer;
-    }
     input[type="date"] {
       width: 100%; padding: 10px 8px; border: 1px solid var(--border);
       border-radius: 12px; font-size: 13px; font-family: inherit;
       background: #F8FAFC; color: var(--text);
     }
     input[type="date"]:focus { outline: none; border-color: var(--primary); background: #fff; }
+
+    /* Groupes & Récapitulatif 7 dates Matériel Médical */
+    .med-group-box {
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .med-group-box:last-child { margin-bottom: 0; }
+    .med-group-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--dark);
+      margin-bottom: 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #E2E8F0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .med-item-row {
+      display: grid;
+      grid-template-columns: 1fr 145px;
+      gap: 8px;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px dashed #E2E8F0;
+    }
+    .med-item-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+    @media (max-width: 480px) {
+      .med-item-row { grid-template-columns: 1fr 132px; }
+    }
+    .med-item-info {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .med-item-name {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .med-recap-card {
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-left: 5px solid #2563EB;
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .med-recap-card.has-alert {
+      border-left-color: var(--danger);
+      background: #FFFDFD;
+    }
+    .med-recap-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .med-recap-cell {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 6px 8px;
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .trousse-row {
+      display: grid;
+      grid-template-columns: 1fr 138px 36px;
+      gap: 6px;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px dashed #E2E8F0;
+    }
+    .trousse-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+    @media (max-width: 480px) {
+      .trousse-row { grid-template-columns: 1fr 125px 34px; }
+    }
+    .trousse-del {
+      border: none;
+      background: var(--danger-soft);
+      color: var(--danger);
+      height: 40px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -548,16 +635,16 @@
       <div id="driverMedicalPane" class="hidden">
         <div class="card card-med">
           <div class="card-title">
-            <span>1. Contrôle Matériel Médical (Ambu & VSL)</span>
-            <span class="badge b-neon">MÉDICAL</span>
+            <span>1. Contrôle Matériel Médical</span>
+            <span id="medTypeBadge" class="badge b-neon">FLOTTE</span>
           </div>
           <div class="field">
             <label>Nom du chauffeur</label>
             <input type="text" id="medDriverName" placeholder="Ex: Julien M." oninput="syncDriverName(this.value)" />
           </div>
           <div class="field">
-            <label>Véhicule (Ambulances & VSL uniquement)</label>
-            <select id="medVehicleSelect" onchange="updateSelectColor('medVehicleSelect')">
+            <label>Véhicule (Ambulance, VSL, Taxi)</label>
+            <select id="medVehicleSelect" onchange="onMedVehicleChange()">
               <option value="">Chargement des véhicules...</option>
             </select>
           </div>
@@ -566,24 +653,22 @@
 
         <div class="card card-med">
           <div class="card-title">
-            <span>2. Péremptions arrivant à échéance</span>
-            <button type="button" class="btn btn-outline btn-sm" onclick="addExpiryRow()">➕ Ajouter</button>
+            <span id="medSection2Title">2. Date de péremption</span>
+            <span id="medVehStatusBadge" class="badge b-creneau">7 ÉLÉMENTS</span>
           </div>
-          <p style="margin:0 0 10px; font-size:12px; color:var(--muted);">
-            Indiquez le matériel médical dont la date de péremption approche (électrodes DSA, masques O₂, compresses, kit accouchement, sérum...).
-          </p>
-          <div id="expiryList"></div>
+          <div id="medVehSummaryBanner" class="o2-expected-hint" style="margin-bottom:10px;"></div>
+          <div id="medStructuredItems"></div>
         </div>
 
         <div class="card card-med">
           <div class="card-title">3. Remarque / Réapprovisionnement</div>
           <div class="field">
-            <textarea id="medCommentInput" placeholder="Ex: Manque 2 masques haute concentration, compresses à renouveler..."></textarea>
+            <textarea id="medCommentInput" placeholder="Ex: Pansement absorbant remplacé, trousse de secours complétée..."></textarea>
           </div>
         </div>
 
         <button class="btn btn-primary" id="btnSubmitMed" style="width:100%; padding:16px; font-size:16px; border-bottom:3px solid var(--neon);" onclick="submitMedical()">
-          📤 Envoyer le contrôle matériel médical
+          📤 Enregistrer & envoyer les dates de péremption
         </button>
       </div>
 
@@ -718,13 +803,31 @@
       <div id="adminMedicalPane" class="hidden">
         <div class="stats-grid" id="medAdminStats" style="grid-template-columns: repeat(4, 1fr);"></div>
 
+        <div class="card card-med">
+          <div class="card-title">
+            <span>📅 Récapitulatif des péremptions par véhicule</span>
+            <span class="badge b-neon">SUIVI FLOTTE</span>
+          </div>
+          <p style="margin:0 0 10px; font-size:12px; color:var(--muted);">
+            Vue en direct des dernières dates de péremption enregistrées sur chaque véhicule (7 éléments pour les <strong>Ambulances</strong>, contenu de la <strong>Trousse de secours</strong> pour les <strong>VSL &amp; Taxis</strong>).
+          </p>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;" id="medRecapFilterBar">
+            <button type="button" class="mini-chip active" onclick="setMedRecapTypeFilter('all', this)">Tous véhicules</button>
+            <button type="button" class="mini-chip" onclick="setMedRecapTypeFilter('Ambulance', this)">🔵 Ambulances</button>
+            <button type="button" class="mini-chip" onclick="setMedRecapTypeFilter('VSL', this)">🟢 VSL</button>
+            <button type="button" class="mini-chip" onclick="setMedRecapTypeFilter('Taxi', this)">🔴 Taxis</button>
+          </div>
+          <div id="medAmbulanceRecapList"></div>
+        </div>
+
         <div class="toolbar">
-          <input type="text" id="medSearchInput" placeholder="Rechercher chauffeur, véhicule, matériel..." oninput="renderMedAdminList()" />
+          <input type="text" id="medSearchInput" placeholder="Rechercher véhicule, chauffeur, matériel..." oninput="renderMedAdminList()" />
           <select id="medFilterType" style="width:auto;" onchange="renderMedAdminList()">
-            <option value="all">Ambu & VSL</option>
-            <option value="Ambulance">Ambulances</option>
-            <option value="VSL">VSL</option>
-            <option value="alerte">⚠️ Alertes O₂ / Péremptions</option>
+            <option value="all">Tous types (Ambu, VSL, Taxi)</option>
+            <option value="Ambulance">🔵 Ambulances</option>
+            <option value="VSL">🟢 VSL</option>
+            <option value="Taxi">🔴 Taxis</option>
+            <option value="alerte">⚠️ Périmés ou &lt; 30 jours</option>
           </select>
           <button class="btn btn-outline btn-sm" onclick="loadMedAdminData()">🔄 Actualiser</button>
           <button class="btn btn-primary btn-sm" onclick="switchAdminTab('fleet')">🚑 Gérer la flotte</button>
@@ -895,7 +998,21 @@
     let o2Controls = [];
     const O2_ASSIGN_KEY = "payan_o2_assignments_v1";
     const O2_CONTROLS_KEY = "payan_o2_controls_v1";
-    let expiryRows = [{ materiel: "", date: "" }];
+    const MED_EXPIRIES_KEY = "payan_med_expiries_v1";
+
+    const MED_EXPIRY_ITEMS = [
+      { key: "kit_sang", group: "🧰 KIT 1er secours", label: "KIT SANG" },
+      { key: "kit_coupure", group: "🧰 KIT 1er secours", label: "KIT COUPURE" },
+      { key: "kit_maternite", group: "🧰 KIT 1er secours", label: "KIT MATERNITÉ" },
+      { key: "kit_feu", group: "🧰 KIT 1er secours", label: "KIT FEU" },
+      { key: "dsa_patchs", group: "⚡ Défibrillateur", label: "Les patchs" },
+      { key: "dsa_batteries", group: "⚡ Défibrillateur", label: "Batteries" },
+      { key: "sonde_aspiration", group: "🫁 Aspiration", label: "Sonde d'aspiration", hint: "Date la plus proche du stock" }
+    ];
+
+    let medExpiriesByVeh = {};
+    let currentTrousseRows = [{ materiel: "", date: "" }];
+    let medRecapTypeFilter = "all";
     let missingScopeFilter = "incomplete";
     let missingTypeFilter = "all";
     let confirmCallback = null;
@@ -908,23 +1025,28 @@
         if (savedDriver) {
           document.getElementById("driverName").value = savedDriver;
           document.getElementById("medDriverName").value = savedDriver;
-          const o2Drv = document.getElementById("o2DriverName");
-          if (o2Drv) o2Drv.value = savedDriver;
+          document.getElementById("o2DriverName").value = savedDriver;
         }
-        const savedAssign = localStorage.getItem(O2_ASSIGN_KEY);
-        if (savedAssign) {
-          o2Assignments = JSON.parse(savedAssign) || {};
+        const savedO2Assign = localStorage.getItem(O2_ASSIGN_KEY);
+        if (savedO2Assign) {
+          o2Assignments = JSON.parse(savedO2Assign) || {};
         } else if (window.name && window.name.startsWith("PAYAN_O2:")) {
           o2Assignments = JSON.parse(window.name.slice(9)) || {};
         }
-        const savedO2 = localStorage.getItem(O2_CONTROLS_KEY);
-        if (savedO2) o2Controls = JSON.parse(savedO2) || [];
+        const savedO2Ctrl = localStorage.getItem(O2_CONTROLS_KEY);
+        if (savedO2Ctrl) {
+          o2Controls = JSON.parse(savedO2Ctrl) || [];
+        }
+        const savedMedExp = localStorage.getItem(MED_EXPIRIES_KEY);
+        if (savedMedExp) {
+          medExpiriesByVeh = JSON.parse(savedMedExp) || {};
+        }
       } catch (e) {}
       renderPhotoSlots();
       renderAnomaliePhotoSlot();
       renderO2PhotoSlot(1);
       renderO2PhotoSlot(2);
-      renderExpiryRows();
+      renderMedStructuredForm({});
       loadVehicules();
       updateLiveClock();
       setInterval(updateLiveClock, 15000);
@@ -954,12 +1076,10 @@
     }
 
     function syncDriverName(val) {
-      const drv1 = document.getElementById("driverName");
-      const drv2 = document.getElementById("medDriverName");
-      const drv3 = document.getElementById("o2DriverName");
-      if (drv1 && drv1.value !== val) drv1.value = val;
-      if (drv2 && drv2.value !== val) drv2.value = val;
-      if (drv3 && drv3.value !== val) drv3.value = val;
+      ["driverName", "medDriverName", "o2DriverName"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el && el.value !== val) el.value = val;
+      });
       try {
         if (val.trim()) localStorage.setItem(DRIVER_NAME_KEY, val.trim());
         else localStorage.removeItem(DRIVER_NAME_KEY);
@@ -987,12 +1107,10 @@
       const heure = now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
       const date = now.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
       const txt = `🕒 Horodatage automatique : ${date} à ${heure}`;
-      const el = document.getElementById("liveClock");
-      if (el) el.textContent = txt;
-      const elMed = document.getElementById("liveClockMed");
-      if (elMed) elMed.textContent = txt;
-      const elO2 = document.getElementById("liveClockO2");
-      if (elO2) elO2.textContent = txt;
+      ["liveClock", "liveClockMed", "liveClockO2"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = txt;
+      });
     }
 
     function switchDriverTab(tab) {
@@ -1002,7 +1120,12 @@
       document.getElementById("tabDrvDaily").classList.toggle("active", tab === "daily");
       document.getElementById("tabDrvMed").classList.toggle("active", tab === "medical");
       document.getElementById("tabDrvO2").classList.toggle("active", tab === "o2");
-      if (tab === "o2") onO2VehicleChange();
+      if (tab === "medical") {
+        onMedVehicleChange();
+      }
+      if (tab === "o2") {
+        onO2VehicleChange();
+      }
     }
 
     function switchAdminTab(tab) {
@@ -1102,25 +1225,29 @@
         }
         await onDailyVehicleChange();
 
-        const medSel = document.getElementById("medVehicleSelect");
-        const medVehs = vehicules.filter(v => v.type === "Ambulance" || v.type === "VSL");
-        if (!medVehs.length) {
-          medSel.innerHTML = `<option value="">Aucune Ambulance ou VSL configuré</option>`;
-        } else {
-          medSel.innerHTML = medVehs.map(v =>
-            `<option value="${v.id}" style="${typeOptionStyle(v.type)}">${typeColorEmoji(v.type)} ${escapeHtml(v.nom)} (${escapeHtml(v.type)}) — ${escapeHtml(v.immatriculation)}</option>`
-          ).join("");
-        }
-        updateSelectColor("medVehicleSelect");
-
-        // Chargement depuis Supabase des codes-barres O2 mémorisés et de l'historique O2
+        // Chargement depuis Supabase des dates de péremption matériel médical & des codes O2
+        await hydrateMedExpiriesFromSupabase();
         await hydrateO2FromSupabase();
 
+        const medSel = document.getElementById("medVehicleSelect");
+        const prevMedSelected = medSel ? medSel.value : "";
+        if (!vehicules.length) {
+          medSel.innerHTML = `<option value="">Aucun véhicule configuré</option>`;
+        } else {
+          medSel.innerHTML = vehicules.map(v =>
+            `<option value="${v.id}" style="${typeOptionStyle(v.type)}">${typeColorEmoji(v.type)} ${escapeHtml(v.nom)} (${escapeHtml(v.type)}) — ${escapeHtml(v.immatriculation)}</option>`
+          ).join("");
+          if (prevMedSelected && vehicules.some(v => String(v.id) === String(prevMedSelected))) {
+            medSel.value = prevMedSelected;
+          }
+        }
+        onMedVehicleChange();
+
+        const ambuVehs = vehicules.filter(v => v.type === "Ambulance");
         const o2Sel = document.getElementById("o2VehicleSelect");
         if (o2Sel) {
           const prevSelected = o2Sel.value;
-          const ambuVehs = vehicules.filter(v => v.type === "Ambulance");
-          const o2List = ambuVehs.length ? ambuVehs : medVehs;
+          const o2List = ambuVehs.length ? ambuVehs : vehicules.filter(v => v.type === "Ambulance" || v.type === "VSL");
           if (!o2List.length) {
             o2Sel.innerHTML = `<option value="">Aucune Ambulance configurée</option>`;
           } else {
@@ -1138,7 +1265,7 @@
       }
     }
 
-    // ================= PHOTOS =================
+    // ================= PHOTOS (CONTRÔLE QUOTIDIEN) =================
     function renderPhotoSlots() {
       const grid = document.getElementById("photoGrid");
       if (!grid) return;
@@ -1348,6 +1475,455 @@
       toggleAnomalieUI();
       await fetchLastKmForVehicle(veh);
       showToast("✅ Contrôle envoyé avec succès (photos enregistrées) !");
+    }
+
+    // ================= MATÉRIEL MÉDICAL (7 DATES PAR AMBULANCE) =================
+    function o2BadgeClass(val) {
+      if (val === "1/4") return "b-err";
+      if (val === "2/4") return "b-warn";
+      return "b-ok";
+    }
+
+    function o2BtnActiveClass(val) {
+      if (val === "1/4") return "active-low";
+      if (val === "2/4") return "active-mid";
+      return "active-ok";
+    }
+
+    function setO2(num, val) {
+      o2State[num] = val;
+      const lbl = document.getElementById("o2Label" + num);
+      if (lbl) {
+        lbl.textContent = val;
+        lbl.className = "badge " + o2BadgeClass(val);
+      }
+
+      const grid = document.getElementById("o2Grid" + num);
+      if (grid) {
+        Array.from(grid.children).forEach(btn => {
+          btn.className = "o2-btn" + (btn.textContent === val ? " " + o2BtnActiveClass(val) : "");
+        });
+      }
+    }
+
+    function saveMedExpiriesLocal() {
+      try { localStorage.setItem(MED_EXPIRIES_KEY, JSON.stringify(medExpiriesByVeh)); } catch (e) {}
+    }
+
+    function extract7DatesMapFromRecord(rec) {
+      const map = {};
+      if (!rec || !Array.isArray(rec.peremptions)) return map;
+      rec.peremptions.forEach(p => {
+        if (!p || !p.date) return;
+        if (p.key && MED_EXPIRY_ITEMS.some(it => it.key === p.key)) {
+          map[p.key] = p.date;
+        } else if (p.materiel) {
+          const normMat = String(p.materiel).trim().toLowerCase();
+          const found = MED_EXPIRY_ITEMS.find(it => it.label.toLowerCase() === normMat);
+          if (found) map[found.key] = p.date;
+        }
+      });
+      return map;
+    }
+
+    function extractTrousseItemsFromRecord(rec) {
+      if (!rec || !Array.isArray(rec.peremptions)) return [];
+      return rec.peremptions
+        .filter(p => p && ((p.materiel && p.materiel.trim()) || p.date))
+        .map(p => ({
+          materiel: String(p.materiel || "").trim(),
+          date: String(p.date || "").trim()
+        }));
+    }
+
+    async function hydrateMedExpiriesFromSupabase() {
+      if (!sb) return;
+      try {
+        const { data, error } = await sb
+          .from("controles_medicaux")
+          .select("*")
+          .in("vehicule_type", ["Ambulance", "VSL", "Taxi"])
+          .order("created_at", { ascending: false })
+          .limit(200);
+
+        if (error || !Array.isArray(data)) return;
+        const seen = new Set();
+        for (const row of data) {
+          const vKey = normVehKey(row.vehicule_nom);
+          if (!vKey || seen.has(vKey)) continue;
+          if (row.vehicule_type === "Ambulance") {
+            const extracted = extract7DatesMapFromRecord(row);
+            if (Object.keys(extracted).length > 0) {
+              seen.add(vKey);
+              medExpiriesByVeh[vKey] = {
+                vehicule_type: "Ambulance",
+                dates: extracted,
+                updated_at: row.created_at,
+                chauffeur: row.chauffeur || ""
+              };
+            }
+          } else {
+            const items = extractTrousseItemsFromRecord(row);
+            if (items.length > 0) {
+              seen.add(vKey);
+              medExpiriesByVeh[vKey] = {
+                vehicule_type: row.vehicule_type,
+                items,
+                updated_at: row.created_at,
+                chauffeur: row.chauffeur || ""
+              };
+            }
+          }
+        }
+        saveMedExpiriesLocal();
+      } catch (e) {}
+    }
+
+    function getExpiryStatus(dateStr) {
+      if (!dateStr) return null;
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const target = new Date(dateStr + "T00:00:00");
+      const diffDays = Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+      if (diffDays < 0) return { level: "expired", text: `Périmé (${Math.abs(diffDays)}j)`, cls: "b-err" };
+      if (diffDays <= 30) return { level: "soon", text: `Dans ${diffDays}j`, cls: "b-warn" };
+      return { level: "ok", text: new Date(dateStr + "T00:00:00").toLocaleDateString("fr-FR"), cls: "b-ok" };
+    }
+
+    function renderMedStructuredForm(datesMap) {
+      const box = document.getElementById("medStructuredItems");
+      if (!box) return;
+      const groups = [];
+      MED_EXPIRY_ITEMS.forEach(item => {
+        let g = groups.find(x => x.title === item.group);
+        if (!g) {
+          g = { title: item.group, items: [] };
+          groups.push(g);
+        }
+        g.items.push(item);
+      });
+
+      box.innerHTML = groups.map(g => `
+        <div class="med-group-box">
+          <div class="med-group-title">
+            <span>${escapeHtml(g.title)}</span>
+            <span style="font-size:11px; color:var(--muted);">${g.items.length} élément${g.items.length > 1 ? "s" : ""}</span>
+          </div>
+          ${g.items.map(it => {
+            const val = (datesMap && datesMap[it.key]) || "";
+            const st = getExpiryStatus(val);
+            const statusHtml = st
+              ? `<span class="badge ${st.cls}" id="medItemStatus_${it.key}">${st.text}</span>`
+              : `<span class="badge b-creneau" id="medItemStatus_${it.key}">Non renseignée</span>`;
+            return `
+              <div class="med-item-row">
+                <div class="med-item-info">
+                  <span class="med-item-name">${escapeHtml(it.label)}</span>
+                  <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                    ${statusHtml}
+                    ${it.hint ? `<span style="font-size:11px; color:var(--muted);">(${escapeHtml(it.hint)})</span>` : ""}
+                  </div>
+                </div>
+                <input type="date" id="medDate_${it.key}" value="${escapeHtml(val)}" onchange="onMedDateInput('${it.key}', this.value)" />
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `).join("");
+    }
+
+    function renderTrousseForm() {
+      const box = document.getElementById("medStructuredItems");
+      if (!box) return;
+      if (!Array.isArray(currentTrousseRows) || !currentTrousseRows.length) {
+        currentTrousseRows = [{ materiel: "", date: "" }];
+      }
+
+      box.innerHTML = `
+        <div class="med-group-box">
+          <div class="med-group-title">
+            <span>🩹 Trousse de secours (Matériel périssable)</span>
+            <button type="button" class="btn btn-outline btn-sm" onclick="addTrousseRow()" style="padding:5px 10px; font-size:11px;">➕ Ajouter un matériel</button>
+          </div>
+          <p style="margin:0 0 8px; font-size:12px; color:var(--muted);">
+            Notez chaque produit périssable présent dans la trousse de secours et sa date de péremption (ex : <em>Pansement absorbant</em>, <em>Compresses stériles</em>, <em>Sérum physiologique</em>, <em>Couverture de survie</em>...).
+          </p>
+          <div id="trousseRowsContainer">
+            ${currentTrousseRows.map((row, idx) => {
+              const st = getExpiryStatus(row.date);
+              const badgeHtml = st
+                ? `<span class="badge ${st.cls}" id="trousseStatus_${idx}">${st.text}</span>`
+                : `<span class="badge b-creneau" id="trousseStatus_${idx}">Date à préciser</span>`;
+              return `
+                <div class="trousse-row">
+                  <div>
+                    <input type="text" placeholder="Ex: Pansement absorbant..." value="${escapeHtml(row.materiel)}" oninput="onTrousseInput(${idx}, 'materiel', this.value)" style="padding:9px 10px; font-size:13px;" />
+                    <div style="margin-top:4px;">${badgeHtml}</div>
+                  </div>
+                  <input type="date" value="${escapeHtml(row.date)}" onchange="onTrousseInput(${idx}, 'date', this.value)" />
+                  <button type="button" class="trousse-del" onclick="removeTrousseRow(${idx})" title="Retirer cette ligne">✕</button>
+                </div>
+              `;
+            }).join("")}
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" onclick="addTrousseRow()" style="width:100%; margin-top:10px;">
+            ➕ Ajouter une ligne de matériel périssable
+          </button>
+        </div>
+      `;
+    }
+
+    function addTrousseRow() {
+      currentTrousseRows.push({ materiel: "", date: "" });
+      renderTrousseForm();
+      refreshMedSummaryBanner();
+    }
+
+    function removeTrousseRow(idx) {
+      if (currentTrousseRows.length <= 1) {
+        currentTrousseRows = [{ materiel: "", date: "" }];
+      } else {
+        currentTrousseRows.splice(idx, 1);
+      }
+      renderTrousseForm();
+      refreshMedSummaryBanner();
+    }
+
+    function onTrousseInput(idx, field, val) {
+      if (!currentTrousseRows[idx]) return;
+      currentTrousseRows[idx][field] = val;
+      if (field === "date") {
+        const badge = document.getElementById("trousseStatus_" + idx);
+        if (badge) {
+          const st = getExpiryStatus(val);
+          if (st) {
+            badge.className = "badge " + st.cls;
+            badge.textContent = st.text;
+          } else {
+            badge.className = "badge b-creneau";
+            badge.textContent = "Date à préciser";
+          }
+        }
+      }
+      refreshMedSummaryBanner();
+    }
+
+    function onMedDateInput(key, val) {
+      const badge = document.getElementById("medItemStatus_" + key);
+      if (badge) {
+        const st = getExpiryStatus(val);
+        if (st) {
+          badge.className = "badge " + st.cls;
+          badge.textContent = st.text;
+        } else {
+          badge.className = "badge b-creneau";
+          badge.textContent = "Non renseignée";
+        }
+      }
+      refreshMedSummaryBanner();
+    }
+
+    function refreshMedSummaryBanner() {
+      const vehId = document.getElementById("medVehicleSelect")?.value;
+      const veh = vehicules.find(v => String(v.id) === String(vehId));
+      const banner = document.getElementById("medVehSummaryBanner");
+      const topBadge = document.getElementById("medVehStatusBadge");
+      const typeBadge = document.getElementById("medTypeBadge");
+      const secTitle = document.getElementById("medSection2Title");
+      if (!banner) return;
+
+      if (!veh) {
+        banner.textContent = "";
+        return;
+      }
+
+      if (typeBadge) {
+        typeBadge.textContent = veh.type.toUpperCase();
+        typeBadge.className = "badge " + typeBadgeClass(veh.type);
+      }
+
+      const savedEntry = medExpiriesByVeh[normVehKey(veh.nom)];
+
+      if (veh.type === "Ambulance") {
+        if (secTitle) secTitle.textContent = "2. Date de péremption (7 éléments)";
+        let filled = 0;
+        let alerts = 0;
+        MED_EXPIRY_ITEMS.forEach(it => {
+          const d = document.getElementById("medDate_" + it.key)?.value || "";
+          if (d) {
+            filled++;
+            const st = getExpiryStatus(d);
+            if (st && (st.level === "expired" || st.level === "soon")) alerts++;
+          }
+        });
+
+        if (topBadge) {
+          topBadge.textContent = `${filled}/7 RENSEIGNÉS`;
+          topBadge.className = "badge " + (alerts > 0 ? "b-err" : (filled === 7 ? "b-ok" : "b-creneau"));
+        }
+
+        if (savedEntry && savedEntry.updated_at) {
+          const dStr = new Date(savedEntry.updated_at).toLocaleDateString("fr-FR");
+          banner.innerHTML = `📌 Fiche mémorisée de <strong>${escapeHtml(veh.nom)}</strong> (dernière mise à jour le ${dStr}${savedEntry.chauffeur ? ` par ${escapeHtml(savedEntry.chauffeur)}` : ""}) — modifiez une date si remplacement puis enregistrez.`;
+        } else {
+          banner.innerHTML = `ℹ️ Aucune date encore enregistrée pour <strong>${escapeHtml(veh.nom)}</strong> — renseignez les 7 dates ci-dessous et enregistrez.`;
+        }
+      } else {
+        if (secTitle) secTitle.textContent = "2. Trousse de secours — Dates de péremption";
+        const validRows = currentTrousseRows.filter(r => (r.materiel && r.materiel.trim()) || r.date);
+        let alerts = 0;
+        validRows.forEach(r => {
+          if (r.date) {
+            const st = getExpiryStatus(r.date);
+            if (st && (st.level === "expired" || st.level === "soon")) alerts++;
+          }
+        });
+
+        if (topBadge) {
+          topBadge.textContent = `${validRows.length} ARTICLE(S)`;
+          topBadge.className = "badge " + (alerts > 0 ? "b-err" : (validRows.length > 0 ? "b-ok" : "b-creneau"));
+        }
+
+        if (savedEntry && Array.isArray(savedEntry.items) && savedEntry.items.length && savedEntry.updated_at) {
+          const dStr = new Date(savedEntry.updated_at).toLocaleDateString("fr-FR");
+          banner.innerHTML = `📌 Trousse mémorisée de <strong>${escapeHtml(veh.nom)}</strong> (${escapeHtml(veh.type)} — màj le ${dStr}${savedEntry.chauffeur ? ` par ${escapeHtml(savedEntry.chauffeur)}` : ""}) — ajoutez ou modifiez les produits périssables puis enregistrez.`;
+        } else {
+          banner.innerHTML = `🩹 Trousse de secours <strong>${escapeHtml(veh.nom)}</strong> (${escapeHtml(veh.type)}) — listez les matériels périssables et leur date de péremption.`;
+        }
+      }
+    }
+
+    function onMedVehicleChange() {
+      updateSelectColor("medVehicleSelect");
+      const vehId = document.getElementById("medVehicleSelect")?.value;
+      const veh = vehicules.find(v => String(v.id) === String(vehId));
+      const savedEntry = veh ? medExpiriesByVeh[normVehKey(veh.nom)] : null;
+
+      if (!veh || veh.type === "Ambulance") {
+        renderMedStructuredForm((savedEntry && savedEntry.dates) || {});
+      } else {
+        const savedItems = savedEntry && Array.isArray(savedEntry.items) && savedEntry.items.length
+          ? savedEntry.items.map(it => ({ materiel: it.materiel || "", date: it.date || "" }))
+          : [{ materiel: "", date: "" }];
+        currentTrousseRows = savedItems;
+        renderTrousseForm();
+      }
+      refreshMedSummaryBanner();
+    }
+
+    function checkMedAlert(rec) {
+      const dates = [];
+      if (rec.o2_peremption_1) dates.push(rec.o2_peremption_1);
+      if (rec.o2_peremption_2) dates.push(rec.o2_peremption_2);
+      if (Array.isArray(rec.peremptions)) {
+        rec.peremptions.forEach(p => { if (p && p.date) dates.push(p.date); });
+      }
+      return dates.some(d => {
+        const st = getExpiryStatus(d);
+        return st && (st.level === "expired" || st.level === "soon");
+      });
+    }
+
+    async function submitMedical() {
+      const chauffeur = document.getElementById("medDriverName").value.trim();
+      const vehId = document.getElementById("medVehicleSelect").value;
+      if (!chauffeur) { showToast("Indiquez votre nom"); return; }
+      if (!vehId) { showToast("Sélectionnez un véhicule"); return; }
+
+      const veh = vehicules.find(v => String(v.id) === String(vehId));
+      syncDriverName(chauffeur);
+
+      let peremptionsPayload = [];
+      let datesMap = {};
+      let cleanTrousse = [];
+
+      if (veh.type === "Ambulance") {
+        MED_EXPIRY_ITEMS.forEach(it => {
+          const dateVal = (document.getElementById("medDate_" + it.key)?.value || "").trim();
+          if (dateVal) datesMap[it.key] = dateVal;
+          peremptionsPayload.push({
+            key: it.key,
+            groupe: it.group,
+            materiel: it.label,
+            date: dateVal
+          });
+        });
+
+        if (Object.keys(datesMap).length === 0) {
+          showToast("Renseignez au moins une date de péremption avant d'enregistrer");
+          return;
+        }
+      } else {
+        cleanTrousse = currentTrousseRows
+          .map(r => ({ materiel: (r.materiel || "").trim(), date: (r.date || "").trim() }))
+          .filter(r => r.materiel || r.date);
+
+        if (!cleanTrousse.length) {
+          showToast("Ajoutez au moins un matériel périssable de la trousse de secours");
+          return;
+        }
+        const missingName = cleanTrousse.find(r => r.date && !r.materiel);
+        if (missingName) {
+          showToast("Indiquez le nom du matériel pour chaque date renseignée");
+          return;
+        }
+
+        peremptionsPayload = cleanTrousse.map(r => ({
+          groupe: "🩹 Trousse de secours",
+          materiel: r.materiel,
+          date: r.date
+        }));
+      }
+
+      const payload = {
+        chauffeur,
+        vehicule_nom: veh.nom,
+        vehicule_type: veh.type,
+        immatriculation: veh.immatriculation,
+        o2_bouteille_1: "—",
+        o2_bouteille_2: "—",
+        o2_peremption_1: null,
+        o2_peremption_2: null,
+        peremptions: peremptionsPayload,
+        commentaire: document.getElementById("medCommentInput").value.trim(),
+        alerte: false
+      };
+      payload.alerte = checkMedAlert(payload);
+
+      const btn = document.getElementById("btnSubmitMed");
+      btn.disabled = true;
+      btn.textContent = "⏳ Enregistrement en cours...";
+
+      const { error } = await sb.from("controles_medicaux").insert([payload]);
+      btn.disabled = false;
+      btn.textContent = "📤 Enregistrer & envoyer les dates de péremption";
+
+      if (error) {
+        showToast("Erreur : vérifiez la table controles_medicaux dans Supabase");
+        return;
+      }
+
+      const vKey = normVehKey(veh.nom);
+      if (veh.type === "Ambulance") {
+        medExpiriesByVeh[vKey] = {
+          vehicule_type: "Ambulance",
+          dates: datesMap,
+          updated_at: new Date().toISOString(),
+          chauffeur
+        };
+      } else {
+        medExpiriesByVeh[vKey] = {
+          vehicule_type: veh.type,
+          items: cleanTrousse,
+          updated_at: new Date().toISOString(),
+          chauffeur
+        };
+      }
+      saveMedExpiriesLocal();
+
+      document.getElementById("medCommentInput").value = "";
+      refreshMedSummaryBanner();
+      showToast(`✅ Dates de péremption mémorisées pour ${veh.nom} !`);
     }
 
     // ================= MODE RESPONSABLE =================
@@ -1752,128 +2328,6 @@
       });
     }
 
-    // ================= MATÉRIEL MÉDICAL HEBDO =================
-    function o2BadgeClass(val) {
-      if (val === "1/4") return "b-err";
-      if (val === "2/4") return "b-warn";
-      return "b-ok";
-    }
-
-    function o2BtnActiveClass(val) {
-      if (val === "1/4") return "active-low";
-      if (val === "2/4") return "active-mid";
-      return "active-ok";
-    }
-
-    function setO2(num, val) {
-      o2State[num] = val;
-      const lbl = document.getElementById("o2Label" + num);
-      lbl.textContent = val;
-      lbl.className = "badge " + o2BadgeClass(val);
-
-      const grid = document.getElementById("o2Grid" + num);
-      Array.from(grid.children).forEach(btn => {
-        btn.className = "o2-btn" + (btn.textContent === val ? " " + o2BtnActiveClass(val) : "");
-      });
-    }
-
-    function renderExpiryRows() {
-      const box = document.getElementById("expiryList");
-      box.innerHTML = expiryRows.map((r, i) => `
-        <div class="exp-row">
-          <input type="text" placeholder="Ex: Électrodes DSA, Masques O₂..." value="${escapeHtml(r.materiel)}" oninput="expiryRows[${i}].materiel = this.value" />
-          <input type="date" value="${escapeHtml(r.date)}" onchange="expiryRows[${i}].date = this.value" />
-          <button type="button" class="exp-del" onclick="removeExpiryRow(${i})" title="Retirer">✕</button>
-        </div>
-      `).join("");
-    }
-
-    function addExpiryRow() {
-      expiryRows.push({ materiel: "", date: "" });
-      renderExpiryRows();
-    }
-
-    function removeExpiryRow(i) {
-      if (expiryRows.length === 1) {
-        expiryRows = [{ materiel: "", date: "" }];
-      } else {
-        expiryRows.splice(i, 1);
-      }
-      renderExpiryRows();
-    }
-
-    function getExpiryStatus(dateStr) {
-      if (!dateStr) return null;
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const target = new Date(dateStr + "T00:00:00");
-      const diffDays = Math.ceil((target - today) / (1000 * 60 * 60 * 24));
-      if (diffDays < 0) return { level: "expired", text: `Périmé (${Math.abs(diffDays)}j)`, cls: "b-err" };
-      if (diffDays <= 30) return { level: "soon", text: `Dans ${diffDays}j`, cls: "b-warn" };
-      return { level: "ok", text: new Date(dateStr + "T00:00:00").toLocaleDateString("fr-FR"), cls: "b-ok" };
-    }
-
-    function checkMedAlert(rec) {
-      if (rec.o2_bouteille_1 === "1/4" || rec.o2_bouteille_2 === "1/4") return true;
-      const dates = [];
-      if (rec.o2_peremption_1) dates.push(rec.o2_peremption_1);
-      if (rec.o2_peremption_2) dates.push(rec.o2_peremption_2);
-      if (Array.isArray(rec.peremptions)) {
-        rec.peremptions.forEach(p => { if (p.date) dates.push(p.date); });
-      }
-      return dates.some(d => {
-        const st = getExpiryStatus(d);
-        return st && (st.level === "expired" || st.level === "soon");
-      });
-    }
-
-    async function submitMedical() {
-      const chauffeur = document.getElementById("medDriverName").value.trim();
-      const vehId = document.getElementById("medVehicleSelect").value;
-      if (!chauffeur) { showToast("Indiquez votre nom"); return; }
-      if (!vehId) { showToast("Sélectionnez une Ambulance ou un VSL"); return; }
-
-      const veh = vehicules.find(v => String(v.id) === String(vehId));
-      syncDriverName(chauffeur);
-
-      const cleanPeremptions = expiryRows
-        .map(r => ({ materiel: (r.materiel || "").trim(), date: (r.date || "").trim() }))
-        .filter(r => r.materiel || r.date);
-
-      const payload = {
-        chauffeur,
-        vehicule_nom: veh.nom,
-        vehicule_type: veh.type,
-        immatriculation: veh.immatriculation,
-        o2_bouteille_1: "—",
-        o2_bouteille_2: "—",
-        o2_peremption_1: null,
-        o2_peremption_2: null,
-        peremptions: cleanPeremptions,
-        commentaire: document.getElementById("medCommentInput").value.trim(),
-        alerte: false
-      };
-      payload.alerte = checkMedAlert(payload);
-
-      const btn = document.getElementById("btnSubmitMed");
-      btn.disabled = true;
-      btn.textContent = "⏳ Envoi en cours...";
-
-      const { error } = await sb.from("controles_medicaux").insert([payload]);
-      btn.disabled = false;
-      btn.textContent = "📤 Envoyer le contrôle matériel médical";
-
-      if (error) {
-        showToast("Erreur : vérifiez la table controles_medicaux dans Supabase");
-        return;
-      }
-
-      document.getElementById("medCommentInput").value = "";
-      expiryRows = [{ materiel: "", date: "" }];
-      renderExpiryRows();
-      showToast("✅ Contrôle matériel médical envoyé !");
-    }
-
     // ================= ONGLET O2 : BOUTEILLES D'OXYGÈNE =================
     function normVehKey(nom) {
       return String(nom || "").trim().toUpperCase();
@@ -2083,7 +2537,6 @@
       const currentCode = num === 1 ? assign.b1 : assign.b2;
 
       if (o2ReplacingSlot[num]) {
-        // Annulation du changement : on rétablit le code mémorisé sur la fiche véhicule
         o2ReplacingSlot[num] = false;
         const inp = document.getElementById("o2Barcode" + num);
         if (inp) inp.value = currentCode || "";
@@ -2219,7 +2672,6 @@
       const nCtx = normalCanvas.getContext("2d");
       nCtx.drawImage(img, 0, 0, w, h);
 
-      // Version contraste renforcé pour les caractères imprimés sous le code-barres (ex: F4A46WL)
       const contrastCanvas = document.createElement("canvas");
       contrastCanvas.width = w;
       contrastCanvas.height = h;
@@ -2227,7 +2679,6 @@
       cCtx.filter = "grayscale(100%) contrast(165%) brightness(105%)";
       cCtx.drawImage(img, 0, 0, w, h);
 
-      // Version pivotée à 90° si la bouteille a été photographiée verticalement
       const rotCanvas = document.createElement("canvas");
       rotCanvas.width = h;
       rotCanvas.height = w;
@@ -2246,21 +2697,17 @@
       };
     }
 
-    // Score un candidat texte issu de l'OCR (priorité aux codes alphanumériques type F4A46WL)
     function scoreOcrBarcodeCandidate(rawToken) {
       if (!rawToken) return null;
-      // Retire les astérisques Code 39 (*F4A46WL*) et caractères parasites
       const clean = rawToken.replace(/^\*+|\*+$/g, "").replace(/[^A-Za-z0-9-]/g, "").toUpperCase();
       if (clean.length < 5 || clean.length > 22) return null;
 
-      // Ignore les mentions courantes d'étiquettes médicales (pression, volume, etc.)
       if (/^\d+(BAR|ML|CL|L|KG|MG)$/.test(clean)) return null;
       if (/^(OXYGENE|MEDICAL|MEDICINAL|AIRLIQUIDE|LINDE|MESSER|BTE|LOT|EXP)$/.test(clean)) return null;
 
       const letters = (clean.match(/[A-Z]/g) || []).length;
       const digits = (clean.match(/\d/g) || []).length;
 
-      // Accepte tout code alphanumérique (lettres + chiffres comme F4A46WL) OU suite d'au moins 5 chiffres
       const isMixedAlphaNum = letters >= 1 && digits >= 1;
       const isNumericSerial = letters === 0 && digits >= 5;
       if (!isMixedAlphaNum && !isNumericSerial) return null;
@@ -2271,11 +2718,10 @@
       return { code: clean, score };
     }
 
-    // Extraction intelligente d'un code-barres alphanumérique (1D natif -> ZXing -> OCR Tesseract)
     async function extractBarcodeFromImage(img, prepCanvases) {
       const prep = prepCanvases || buildOcrCanvases(img);
 
-      // 1. API native BarcodeDetector (orientation normale puis pivotée 90°)
+      // 1. API native BarcodeDetector
       if ("BarcodeDetector" in window) {
         try {
           const detector = new window.BarcodeDetector({
@@ -2291,7 +2737,7 @@
         } catch (e) {}
       }
 
-      // 2. Décodeur ZXing avec TRY_HARDER (orientation normale puis pivotée 90°)
+      // 2. Décodeur ZXing avec TRY_HARDER
       if (window.ZXing && window.ZXing.BrowserMultiFormatReader) {
         try {
           const hints = new Map();
@@ -2311,7 +2757,7 @@
         } catch (e) {}
       }
 
-      // 3. OCR Tesseract sur les caractères alphanumériques imprimés sous le code-barres (ex: F4A46WL)
+      // 3. OCR Tesseract alphanumérique
       if (window.Tesseract && typeof window.Tesseract.recognize === "function") {
         try {
           const res = await window.Tesseract.recognize(prep.contrastUrl, "eng", {
@@ -2322,13 +2768,11 @@
           let best = null;
 
           for (const line of lines) {
-            // Teste d'abord la ligne compactée (utile si OCR insère un espace entre caractères)
             const compactLine = line.replace(/\s+/g, "");
             const lineCand = scoreOcrBarcodeCandidate(compactLine);
             if (lineCand && (!best || lineCand.score > best.score)) {
               best = lineCand;
             }
-            // Teste aussi chaque mot/bloc séparé sur la ligne (ex: "N° F4A46WL" ou "*F4A46WL*")
             for (const part of line.split(/\s+/)) {
               const partCand = scoreOcrBarcodeCandidate(part);
               if (partCand && (!best || partCand.score > best.score)) {
@@ -2358,7 +2802,6 @@
         img.onload = async function() {
           const prepCanvases = buildOcrCanvases(img);
 
-          // Canvas compressé avec horodatage pour l'archivage photo
           const canvas = document.createElement("canvas");
           const maxW = 900;
           const scale = Math.min(1, maxW / img.width);
@@ -2380,7 +2823,6 @@
             renderO2PhotoSlot(num);
           }, "image/jpeg", 0.72);
 
-          // Lancement automatique de la lecture code-barres / OCR
           const detected = await extractBarcodeFromImage(img, prepCanvases);
           if (detected && detected.code) {
             const inp = document.getElementById("o2Barcode" + num);
@@ -2395,7 +2837,6 @@
             const isChangedMode = o2ReplacingSlot[num] || document.getElementById("o2ChangedCheck")?.checked;
 
             if (veh && evalRes && evalRes.status !== "swap" && (!prevCode || isChangedMode || prevCode.toUpperCase() === detected.code)) {
-              // Mémorisation automatique dans la fiche véhicule jusqu'au prochain changement
               const updated = { ...getO2Assignment(vKey) };
               if (num === 1) updated.b1 = detected.code;
               else updated.b2 = detected.code;
@@ -2487,7 +2928,6 @@
         photos: uploadedPhotos
       };
 
-      // Enregistrement durable dans la table Supabase controles_medicaux (type O2_CTRL)
       if (sb) {
         try {
           const { data: insData, error } = await sb.from("controles_medicaux").insert([{
@@ -2523,7 +2963,6 @@
       o2Controls.unshift(record);
       saveO2ControlsLocal();
 
-      // Maintien en mémoire durable sur la fiche véhicule des bouteilles conformes ou nouvellement remplacées
       if (!echangeDetecte) {
         const curAssign = { ...getO2Assignment(vKey) };
         if (code1) curAssign.b1 = code1;
@@ -2536,7 +2975,6 @@
       btn.disabled = false;
       btn.textContent = "📤 Envoyer le contrôle O₂";
 
-      // Reset du contrôle tout en conservant en mémoire les codes-barres affectés au véhicule
       setO2(1, "4/4");
       setO2(2, "4/4");
       document.getElementById("o2ChangedCheck").checked = false;
@@ -2753,31 +3191,207 @@
       });
     }
 
+    // ================= MATÉRIEL MÉDICAL (RESPONSABLE) =================
+    function setMedRecapTypeFilter(typeVal, btnEl) {
+      medRecapTypeFilter = typeVal;
+      const bar = document.getElementById("medRecapFilterBar");
+      if (bar) {
+        Array.from(bar.querySelectorAll(".mini-chip")).forEach(b => b.classList.remove("active"));
+      }
+      if (btnEl) btnEl.classList.add("active");
+      renderMedAmbulanceRecap();
+    }
+
     async function loadMedAdminData() {
-      const { data, error } = await sb.from("controles_medicaux").select("*").order("created_at", { ascending: false }).limit(150);
+      const { data, error } = await sb
+        .from("controles_medicaux")
+        .select("*")
+        .in("vehicule_type", ["Ambulance", "VSL", "Taxi"])
+        .order("created_at", { ascending: false })
+        .limit(200);
+
       if (error) {
         document.getElementById("medAdminList").innerHTML = `<div class="empty">Table <strong>controles_medicaux</strong> non trouvée dans Supabase.</div>`;
         return;
       }
-      controlesMedicaux = (data || []).filter(r => r.vehicule_type !== "O2_MEMO" && r.vehicule_type !== "O2_CTRL");
+      controlesMedicaux = data || [];
+
+      // Synchronise le récapitulatif par véhicule (Ambulances + VSL + Taxis) avec le dernier contrôle connu
+      const seen = new Set();
+      for (const row of controlesMedicaux) {
+        const vKey = normVehKey(row.vehicule_nom);
+        if (!vKey || seen.has(vKey)) continue;
+        if (row.vehicule_type === "Ambulance") {
+          const extracted = extract7DatesMapFromRecord(row);
+          if (Object.keys(extracted).length > 0) {
+            seen.add(vKey);
+            medExpiriesByVeh[vKey] = {
+              vehicule_type: "Ambulance",
+              dates: extracted,
+              updated_at: row.created_at,
+              chauffeur: row.chauffeur || ""
+            };
+          }
+        } else {
+          const items = extractTrousseItemsFromRecord(row);
+          if (items.length > 0) {
+            seen.add(vKey);
+            medExpiriesByVeh[vKey] = {
+              vehicule_type: row.vehicule_type,
+              items,
+              updated_at: row.created_at,
+              chauffeur: row.chauffeur || ""
+            };
+          }
+        }
+      }
+      saveMedExpiriesLocal();
+
+      renderMedAmbulanceRecap();
       renderMedAdminStats();
       renderMedAdminList();
     }
 
+    function renderMedAmbulanceRecap() {
+      const box = document.getElementById("medAmbulanceRecapList");
+      if (!box) return;
+      const scopedVehs = vehicules.filter(v => medRecapTypeFilter === "all" || v.type === medRecapTypeFilter);
+      if (!scopedVehs.length) {
+        box.innerHTML = `<div class="empty">Aucun véhicule configuré sur ce filtre.</div>`;
+        return;
+      }
+
+      box.innerHTML = scopedVehs.map(v => {
+        const vKey = normVehKey(v.nom);
+        const entry = medExpiriesByVeh[vKey];
+        let expiredCount = 0;
+        let soonCount = 0;
+        let cellsHtml = "";
+        let globalBadge = `<span class="badge b-creneau">⚪ Non renseigné</span>`;
+
+        if (v.type === "Ambulance") {
+          const dates = (entry && entry.dates) || {};
+          let filledCount = 0;
+          cellsHtml = MED_EXPIRY_ITEMS.map(it => {
+            const d = dates[it.key] || "";
+            if (d) filledCount++;
+            const st = getExpiryStatus(d);
+            if (st && st.level === "expired") expiredCount++;
+            if (st && st.level === "soon") soonCount++;
+            const badgeHtml = st
+              ? `<span class="badge ${st.cls}">${st.text}</span>`
+              : `<span class="badge b-creneau">Non renseignée</span>`;
+            return `
+              <div class="med-recap-cell">
+                <strong style="color:var(--dark);">${escapeHtml(it.label)}</strong>
+                <div>${badgeHtml}</div>
+              </div>
+            `;
+          }).join("");
+
+          if (expiredCount > 0) {
+            globalBadge = `<span class="badge b-err">🚨 ${expiredCount} périmé(s)</span>`;
+          } else if (soonCount > 0) {
+            globalBadge = `<span class="badge b-warn">⏳ ${soonCount} &lt; 30j</span>`;
+          } else if (filledCount === 7) {
+            globalBadge = `<span class="badge b-ok">✅ 7/7 à jour</span>`;
+          } else if (filledCount > 0) {
+            globalBadge = `<span class="badge b-creneau">${filledCount}/7 renseignés</span>`;
+          }
+        } else {
+          const items = (entry && Array.isArray(entry.items)) ? entry.items : [];
+          if (items.length) {
+            cellsHtml = items.map(it => {
+              const st = getExpiryStatus(it.date);
+              if (st && st.level === "expired") expiredCount++;
+              if (st && st.level === "soon") soonCount++;
+              const badgeHtml = st
+                ? `<span class="badge ${st.cls}">${st.text}</span>`
+                : `<span class="badge b-creneau">Sans date</span>`;
+              return `
+                <div class="med-recap-cell">
+                  <strong style="color:var(--dark);">🩹 ${escapeHtml(it.materiel || "Article")}</strong>
+                  <div>${badgeHtml}</div>
+                </div>
+              `;
+            }).join("");
+
+            if (expiredCount > 0) {
+              globalBadge = `<span class="badge b-err">🚨 ${expiredCount} périmé(s)</span>`;
+            } else if (soonCount > 0) {
+              globalBadge = `<span class="badge b-warn">⏳ ${soonCount} &lt; 30j</span>`;
+            } else {
+              globalBadge = `<span class="badge b-ok">✅ ${items.length} article(s) OK</span>`;
+            }
+          } else {
+            cellsHtml = `<div style="grid-column:1/-1; font-size:12px; color:var(--muted);">Trousse de secours non encore renseignée.</div>`;
+          }
+        }
+
+        const metaStr = entry && entry.updated_at
+          ? `MàJ le ${new Date(entry.updated_at).toLocaleDateString("fr-FR")}${entry.chauffeur ? ` • ${escapeHtml(entry.chauffeur)}` : ""}`
+          : "Aucun relevé enregistré";
+
+        const borderCol = v.type === "Ambulance" ? "#2563EB" : (v.type === "Taxi" ? "#DC2626" : "#16A34A");
+
+        return `
+          <div class="med-recap-card ${expiredCount > 0 || soonCount > 0 ? "has-alert" : ""}" style="border-left-color:${expiredCount > 0 || soonCount > 0 ? "var(--danger)" : borderCol};">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+              <div>
+                <strong>${typeColorEmoji(v.type)} ${escapeHtml(v.nom)}</strong> <span class="badge ${typeBadgeClass(v.type)}">${escapeHtml(v.type)}</span> <small style="color:var(--muted);">(${escapeHtml(v.immatriculation)})</small>
+                <span style="font-size:11px; color:var(--muted); margin-left:6px;">${metaStr}</span>
+              </div>
+              ${globalBadge}
+            </div>
+            <div class="med-recap-grid">${cellsHtml}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
     function renderMedAdminStats() {
-      const total = controlesMedicaux.length;
-      const lowO2 = controlesMedicaux.filter(c => c.o2_bouteille_1 === "1/4" || c.o2_bouteille_2 === "1/4").length;
-      const expAlerts = controlesMedicaux.filter(c => {
-        const dates = [c.o2_peremption_1, c.o2_peremption_2, ...(Array.isArray(c.peremptions) ? c.peremptions.map(p => p.date) : [])].filter(Boolean);
-        return dates.some(d => { const s = getExpiryStatus(d); return s && (s.level === "expired" || s.level === "soon"); });
-      }).length;
-      const ambus = controlesMedicaux.filter(c => c.vehicule_type === "Ambulance").length;
+      let expiredVehs = 0;
+      let soonVehs = 0;
+      let upToDateVehs = 0;
+
+      vehicules.forEach(v => {
+        const entry = medExpiriesByVeh[normVehKey(v.nom)];
+        if (!entry) return;
+        let hasExp = false;
+        let hasSoon = false;
+        let hasData = false;
+
+        if (v.type === "Ambulance" && entry.dates) {
+          MED_EXPIRY_ITEMS.forEach(it => {
+            const d = entry.dates[it.key];
+            if (d) {
+              hasData = true;
+              const st = getExpiryStatus(d);
+              if (st && st.level === "expired") hasExp = true;
+              if (st && st.level === "soon") hasSoon = true;
+            }
+          });
+        } else if (Array.isArray(entry.items) && entry.items.length) {
+          hasData = true;
+          entry.items.forEach(it => {
+            if (it.date) {
+              const st = getExpiryStatus(it.date);
+              if (st && st.level === "expired") hasExp = true;
+              if (st && st.level === "soon") hasSoon = true;
+            }
+          });
+        }
+
+        if (hasExp) expiredVehs++;
+        else if (hasSoon) soonVehs++;
+        else if (hasData) upToDateVehs++;
+      });
 
       document.getElementById("medAdminStats").innerHTML = `
-        <div class="stat-box"><small>Contrôles Hebdo</small><div class="num">${total}</div></div>
-        <div class="stat-box"><small>🫧 O₂ bas (1/4)</small><div class="num" style="color:${lowO2 ? 'var(--danger)' : 'var(--success)'}">${lowO2}</div></div>
-        <div class="stat-box"><small>⏳ Péremptions</small><div class="num" style="color:${expAlerts ? 'var(--warn)' : 'var(--success)'}">${expAlerts}</div></div>
-        <div class="stat-box"><small>Ambulances</small><div class="num">${ambus}</div></div>
+        <div class="stat-box"><small>Flotte totale</small><div class="num">${vehicules.length}</div></div>
+        <div class="stat-box"><small>🚨 Périmés</small><div class="num" style="color:${expiredVehs ? 'var(--danger)' : 'var(--success)'}">${expiredVehs}</div></div>
+        <div class="stat-box"><small>⏳ Échéance ≤ 30j</small><div class="num" style="color:${soonVehs ? 'var(--warn)' : 'var(--success)'}">${soonVehs}</div></div>
+        <div class="stat-box"><small>✅ Contrôlés OK</small><div class="num" style="color:var(--success)">${upToDateVehs}</div></div>
       `;
     }
 
@@ -2787,10 +3401,10 @@
       const list = controlesMedicaux.filter(c => {
         const hasAlert = checkMedAlert(c);
         if (f === "alerte" && !hasAlert) return false;
-        if ((f === "Ambulance" || f === "VSL") && c.vehicule_type !== f) return false;
+        if ((f === "Ambulance" || f === "VSL" || f === "Taxi") && c.vehicule_type !== f) return false;
         if (q) {
-          const perStr = Array.isArray(c.peremptions) ? c.peremptions.map(p => p.materiel).join(" ") : "";
-          const hay = `${c.chauffeur} ${c.vehicule_nom} ${c.immatriculation} ${c.commentaire || ""} ${perStr}`.toLowerCase();
+          const perStr = Array.isArray(c.peremptions) ? c.peremptions.map(p => `${p.groupe || ""} ${p.materiel || ""}`).join(" ") : "";
+          const hay = `${c.chauffeur} ${c.vehicule_nom} ${c.vehicule_type} ${c.immatriculation} ${c.commentaire || ""} ${perStr}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -2798,7 +3412,7 @@
 
       const box = document.getElementById("medAdminList");
       if (!list.length) {
-        box.innerHTML = `<div class="empty">Aucun contrôle matériel médical enregistré pour le moment.</div>`;
+        box.innerHTML = `<div class="empty">Aucun relevé de péremption enregistré pour le moment.</div>`;
         return;
       }
 
@@ -2807,15 +3421,17 @@
         const dateStr = dObj.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
         const timeStr = dObj.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
         const hasAlert = checkMedAlert(c);
-        const perCount = Array.isArray(c.peremptions) ? c.peremptions.length : 0;
+        const perList = Array.isArray(c.peremptions) ? c.peremptions.filter(p => p && (p.date || (p.materiel && p.materiel.trim()))) : [];
+        const countLabel = c.vehicule_type === "Ambulance"
+          ? `${perList.filter(p => p.date).length}/7 renseigné(s)`
+          : `🩹 ${perList.length} article(s)`;
         return `
           <div class="report-card ${hasAlert ? 'has-alert' : ''}" onclick="openMedDetail('${c.id}')">
             <div>
               <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
                 <span class="badge ${typeBadgeClass(c.vehicule_type)}">${escapeHtml(c.vehicule_nom)} • ${escapeHtml(c.vehicule_type)}</span>
-                <span class="badge ${o2BadgeClass(c.o2_bouteille_1)}">O₂ B1: ${escapeHtml(c.o2_bouteille_1)}</span>
-                <span class="badge ${o2BadgeClass(c.o2_bouteille_2)}">O₂ B2: ${escapeHtml(c.o2_bouteille_2)}</span>
-                ${perCount ? `<span class="badge b-warn">⏳ ${perCount} péremption(s)</span>` : ''}
+                <span class="badge ${hasAlert ? 'b-err' : 'b-ok'}">${hasAlert ? '⚠️ Péremption proche / dépassée' : '✓ Dates OK'}</span>
+                <span class="badge b-creneau">${countLabel}</span>
               </div>
               <div style="font-weight:800; font-size:15px;">${escapeHtml(c.chauffeur)} <span style="font-weight:500; color:var(--muted); font-size:13px;">(${escapeHtml(c.immatriculation)})</span></div>
               <div style="font-size:12px; color:var(--muted); margin-top:2px;">📅 ${dateStr} à ${timeStr} ${c.commentaire ? '• 💬 ' + escapeHtml(c.commentaire).slice(0, 50) : ''}</div>
@@ -2832,45 +3448,54 @@
       const dObj = new Date(c.created_at);
       const dateStr = dObj.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
       const timeStr = dObj.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-      const peremptions = Array.isArray(c.peremptions) ? c.peremptions : [];
+      const datesMap = extract7DatesMapFromRecord(c);
+      const hasStructured = c.vehicule_type === "Ambulance" && Object.keys(datesMap).length > 0;
+      const trousseItems = Array.isArray(c.peremptions) ? c.peremptions.filter(p => p && (p.materiel || p.date)) : [];
 
-      const exp1 = getExpiryStatus(c.o2_peremption_1);
-      const exp2 = getExpiryStatus(c.o2_peremption_2);
+      const groupsHtml = hasStructured
+        ? ["🧰 KIT 1er secours", "⚡ Défibrillateur", "🫁 Aspiration"].map(grp => {
+            const items = MED_EXPIRY_ITEMS.filter(it => it.group === grp);
+            return `
+              <div class="med-group-box">
+                <div class="med-group-title"><span>${escapeHtml(grp)}</span></div>
+                ${items.map(it => {
+                  const d = datesMap[it.key] || "";
+                  const st = getExpiryStatus(d);
+                  return `
+                    <div class="fleet-row" style="margin-bottom:6px; background:#fff;">
+                      <strong>${escapeHtml(it.label)}</strong>
+                      ${st ? `<span class="badge ${st.cls}">${st.text} (${d})</span>` : `<span class="badge b-creneau">Non renseignée</span>`}
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+            `;
+          }).join("")
+        : (trousseItems.length
+            ? `<div class="med-group-box">
+                <div class="med-group-title"><span>🩹 Trousse de secours (${escapeHtml(c.vehicule_type)})</span></div>
+                ${trousseItems.map(p => {
+                  const st = getExpiryStatus(p.date);
+                  return `<div class="fleet-row" style="margin-bottom:6px; background:#fff;">
+                    <strong>${escapeHtml(p.materiel || "Matériel")}</strong>
+                    ${st ? `<span class="badge ${st.cls}">${st.text} (${p.date})</span>` : `<span class="badge b-creneau">Sans date</span>`}
+                  </div>`;
+                }).join("")}
+              </div>`
+            : `<div style="font-size:13px; color:var(--muted);">Aucune date enregistrée.</div>`);
 
       document.getElementById("detailTitle").textContent = `🏥 ${c.vehicule_nom} (${c.immatriculation})`;
       document.getElementById("detailBody").innerHTML = `
         <div style="background:var(--dark); color:#fff; border-bottom:3px solid var(--neon); padding:10px 12px; border-radius:10px; font-size:13px; font-weight:800; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
-          <span>🏥 Contrôle Hebdo Matériel Médical</span>
+          <span>🏥 Dates de péremption — ${escapeHtml(c.vehicule_type)}</span>
           <span>📅 ${dateStr} à 🕒 ${timeStr}</span>
         </div>
         <p style="margin:0 0 12px; font-size:13px; color:var(--muted);">
-          Chauffeur : <strong>${escapeHtml(c.chauffeur)}</strong> • Type : <strong>${escapeHtml(c.vehicule_type)}</strong>
+          Chauffeur : <strong>${escapeHtml(c.chauffeur)}</strong> • Véhicule : <strong>${escapeHtml(c.vehicule_nom)}</strong> (${escapeHtml(c.vehicule_type)})
         </p>
 
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px;">
-          <div style="background:#F8FAFC; border:1px solid var(--border); border-radius:12px; padding:12px;">
-            <div style="font-size:12px; font-weight:700; color:var(--muted);">🫧 Bouteille O₂ n°1</div>
-            <div style="margin-top:6px;"><span class="badge ${o2BadgeClass(c.o2_bouteille_1)}" style="font-size:14px; padding:5px 10px;">${escapeHtml(c.o2_bouteille_1)}</span></div>
-            ${exp1 ? `<div style="margin-top:6px; font-size:12px;">Péremption : <span class="badge ${exp1.cls}">${exp1.text}</span></div>` : ''}
-          </div>
-          <div style="background:#F8FAFC; border:1px solid var(--border); border-radius:12px; padding:12px;">
-            <div style="font-size:12px; font-weight:700; color:var(--muted);">🫧 Bouteille O₂ n°2</div>
-            <div style="margin-top:6px;"><span class="badge ${o2BadgeClass(c.o2_bouteille_2)}" style="font-size:14px; padding:5px 10px;">${escapeHtml(c.o2_bouteille_2)}</span></div>
-            ${exp2 ? `<div style="margin-top:6px; font-size:12px;">Péremption : <span class="badge ${exp2.cls}">${exp2.text}</span></div>` : ''}
-          </div>
-        </div>
-
         <div style="margin-bottom:14px;">
-          <strong style="font-size:13px;">⏳ Matériel arrivant à échéance (${peremptions.length}) :</strong>
-          <div style="margin-top:6px;">
-            ${peremptions.length ? peremptions.map(p => {
-              const st = getExpiryStatus(p.date);
-              return `<div class="fleet-row">
-                <strong>${escapeHtml(p.materiel || 'Matériel non précisé')}</strong>
-                ${st ? `<span class="badge ${st.cls}">${st.text} (${p.date})</span>` : '<span class="badge b-creneau">Sans date</span>'}
-              </div>`;
-            }).join("") : '<div style="font-size:13px; color:var(--muted); margin-top:4px;">Aucune péremption signalée.</div>'}
-          </div>
+          ${groupsHtml}
         </div>
 
         ${c.commentaire ? `<div style="background:#F8FAFC; padding:10px; border-radius:10px; border:1px solid var(--border); margin-bottom:12px; font-size:13px;"><strong>Remarque :</strong> ${escapeHtml(c.commentaire)}</div>` : ""}
