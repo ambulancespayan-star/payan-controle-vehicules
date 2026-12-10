@@ -1205,6 +1205,23 @@
       }
     }
 
+    // Tri numérique naturel pour afficher A1, A2, A3... A10, A11 (et pareil pour Taxi et VSL)
+    function compareVehiculesNatural(a, b) {
+      const nomA = String((a && a.nom) || "").trim();
+      const nomB = String((b && b.nom) || "").trim();
+      const matchA = nomA.match(/^([A-ZÀ-ÿ\s_-]*?)(\d+)(.*)$/i);
+      const matchB = nomB.match(/^([A-ZÀ-ÿ\s_-]*?)(\d+)(.*)$/i);
+
+      if (matchA && matchB) {
+        const prefixCmp = matchA[1].localeCompare(matchB[1], "fr", { sensitivity: "base" });
+        if (prefixCmp !== 0) return prefixCmp;
+        const numDiff = parseInt(matchA[2], 10) - parseInt(matchB[2], 10);
+        if (numDiff !== 0) return numDiff;
+        return matchA[3].localeCompare(matchB[3], "fr", { numeric: true, sensitivity: "base" });
+      }
+      return nomA.localeCompare(nomB, "fr", { numeric: true, sensitivity: "base" });
+    }
+
     async function loadVehicules() {
       if (!sb) {
         showToast("SDK Supabase indisponible");
@@ -1216,7 +1233,7 @@
           showToast("Erreur chargement véhicules");
           return;
         }
-        vehicules = data || [];
+        vehicules = (data || []).sort(compareVehiculesNatural);
         const sel = document.getElementById("vehicleSelect");
         if (!vehicules.length) {
           sel.innerHTML = `<option value="">Aucun véhicule configuré</option>`;
