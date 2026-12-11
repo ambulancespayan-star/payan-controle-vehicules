@@ -1622,7 +1622,7 @@
         if (!vehicules.length) {
           sel.innerHTML = `<option value="">Aucun véhicule configuré</option>`;
         } else {
-          sel.innerHTML = vehicules.map(v =>
+          sel.innerHTML = `<option value="">-- Sélectionnez votre véhicule --</option>` + vehicules.map(v =>
             `<option value="${v.id}" style="${typeOptionStyle(v.type)}">${typeColorEmoji(v.type)} ${escapeHtml(v.nom)} (${escapeHtml(v.type)}) — ${escapeHtml(v.immatriculation)}</option>`
           ).join("");
           if (prevDailySelected && vehicules.some(v => String(v.id) === String(prevDailySelected))) {
@@ -1643,7 +1643,7 @@
         if (!vehicules.length) {
           medSel.innerHTML = `<option value="">Aucun véhicule configuré</option>`;
         } else {
-          medSel.innerHTML = vehicules.map(v =>
+          medSel.innerHTML = `<option value="">-- Sélectionnez votre véhicule --</option>` + vehicules.map(v =>
             `<option value="${v.id}" style="${typeOptionStyle(v.type)}">${typeColorEmoji(v.type)} ${escapeHtml(v.nom)} (${escapeHtml(v.type)}) — ${escapeHtml(v.immatriculation)}</option>`
           ).join("");
           if (prevMedSelected && vehicules.some(v => String(v.id) === String(prevMedSelected))) {
@@ -2126,7 +2126,15 @@
       if (!banner) return;
 
       if (!veh) {
-        banner.textContent = "";
+        banner.innerHTML = `ℹ️ Sélectionnez un véhicule ci-dessus pour afficher ses dates de péremption.`;
+        if (topBadge) {
+          topBadge.textContent = "EN ATTENTE";
+          topBadge.className = "badge b-creneau";
+        }
+        if (typeBadge) {
+          typeBadge.textContent = "FLOTTE";
+          typeBadge.className = "badge b-neon";
+        }
         return;
       }
 
@@ -3150,7 +3158,7 @@
         o2Sel.innerHTML = `<option value="">Aucune Ambulance configurée</option>`;
         return;
       }
-      o2Sel.innerHTML = o2List.map(v =>
+      o2Sel.innerHTML = `<option value="">-- Sélectionnez votre ambulance --</option>` + o2List.map(v =>
         `<option value="${v.id}" style="${typeOptionStyle(v.type)}">${escapeHtml(formatO2VehicleOptionLabel(v))}</option>`
       ).join("");
       if (prevSelected && o2List.some(v => String(v.id) === String(prevSelected))) {
@@ -3300,8 +3308,18 @@
       const expEl = document.getElementById("o2Expected" + num);
       const repBtn = document.getElementById("btnReplaceO2_" + num);
       if (!veh) {
-        if (expEl) expEl.textContent = "";
-        if (repBtn) repBtn.classList.add("hidden");
+        o2AutoResetCode = { 1: "", 2: "" };
+        const inp1 = document.getElementById("o2Barcode1");
+        const inp2 = document.getElementById("o2Barcode2");
+        if (inp1) inp1.value = "";
+        if (inp2) inp2.value = "";
+        setO2(1, "4/4");
+        setO2(2, "4/4");
+        renderO2VehicleAlertBanner(null, null);
+        refreshO2SlotHeader(1, null, "", "4/4");
+        refreshO2SlotHeader(2, null, "", "4/4");
+        checkO2Barcode(1);
+        checkO2Barcode(2);
         return;
       }
       const lvl = assignedLevel || "4/4";
