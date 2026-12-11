@@ -228,12 +228,15 @@
     .b-ambu { background: #DBEAFE; color: #1D4ED8; }
     .b-vsl { background: #DCFCE7; color: #15803D; }
     .b-taxi { background: #FEE2E2; color: #B91C1C; }
+    .b-bureau { background: #FEF3C7; color: #B45309; }
     .fleet-ambu { border-left: 5px solid #2563EB !important; }
     .fleet-vsl { border-left: 5px solid #16A34A !important; }
     .fleet-taxi { border-left: 5px solid #DC2626 !important; }
+    .fleet-bureau { border-left: 5px solid #D97706 !important; }
     .sel-ambu { border-left: 6px solid #2563EB !important; background-color: #EFF6FF !important; color: #1E40AF !important; font-weight: 700; }
     .sel-vsl { border-left: 6px solid #16A34A !important; background-color: #F0FDF4 !important; color: #15803D !important; font-weight: 700; }
     .sel-taxi { border-left: 6px solid #DC2626 !important; background-color: #FEF2F2 !important; color: #B91C1C !important; font-weight: 700; }
+    .sel-bureau { border-left: 6px solid #D97706 !important; background-color: #FFFBEB !important; color: #B45309 !important; font-weight: 700; }
     .b-ok { background: var(--success-soft); color: var(--success); }
     .b-err { background: var(--danger-soft); color: var(--danger); }
     .b-creneau { background: #F1F5F9; color: #475569; }
@@ -285,7 +288,7 @@
     .hidden { display: none !important; }
     .empty { text-align: center; padding: 30px; color: var(--muted); }
 
-    /* Panneau Manquants du jour */
+    /* Panneau Manquants */
     .missing-card {
       background: var(--surface);
       border: 1px solid #D6EEFA;
@@ -342,17 +345,13 @@
       padding: 6px; border-radius: 14px; border: 1px solid var(--border);
       box-shadow: 0 2px 6px rgba(10,36,99,0.05);
     }
-    .subtabs-3 {
-      grid-template-columns: repeat(3, 1fr);
-    }
-    .subtabs-5 {
-      grid-template-columns: repeat(5, 1fr);
-    }
+    .subtabs-3 { grid-template-columns: repeat(3, 1fr); }
+    .subtabs-6 { grid-template-columns: repeat(6, 1fr); }
     @media (max-width: 640px) {
       .subtabs-3 { gap: 5px; }
       .subtabs-3 .subtab-btn { padding: 9px 6px; font-size: 12px; }
-      .subtabs-5 { grid-template-columns: repeat(3, 1fr); gap: 6px; }
-      .subtabs-5 .subtab-btn { padding: 8px 6px; font-size: 12px; }
+      .subtabs-6 { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+      .subtabs-6 .subtab-btn { padding: 8px 6px; font-size: 12px; }
     }
     .subtab-btn {
       border: 2px solid transparent; background: transparent;
@@ -525,11 +524,8 @@
       <div class="brand-logo-svg" aria-label="Logo Ambulances PAYAN">
         <svg viewBox="0 0 180 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="PAYAN">
           <g transform="rotate(-18 90 50)">
-            <!-- Ombre 3D bleu clair -->
             <text x="13" y="64" font-family="'Arial Black', Impact, 'Segoe UI', sans-serif" font-weight="900" font-style="italic" font-size="42" letter-spacing="1" fill="#0095E8" stroke="#0095E8" stroke-width="2" stroke-linejoin="round">PAYAN</text>
-            <!-- Lettrage principal bleu marine PAYAN -->
             <text x="17" y="60" font-family="'Arial Black', Impact, 'Segoe UI', sans-serif" font-weight="900" font-style="italic" font-size="42" letter-spacing="1" fill="#002F87">PAYAN</text>
-            <!-- Trait dynamique incliné sous PAYAN -->
             <path d="M 62 77 L 162 67 L 66 83 Z" fill="#0095E8" />
             <path d="M 64 75 L 164 66 L 68 81 Z" fill="#002F87" />
           </g>
@@ -558,19 +554,12 @@
       <!-- === SOUS-ONGLET CONTRÔLE QUOTIDIEN === -->
       <div id="driverDailyPane">
         <div class="card">
-          <div class="card-title">1. Prise ou fin de service</div>
-          <div class="seg">
-            <button type="button" class="seg-btn active" id="btnMatin" onclick="setCreneau('Matin')">☀️ Matin</button>
-            <button type="button" class="seg-btn" id="btnSoir" onclick="setCreneau('Soir')">🌙 Soir</button>
-          </div>
-          <div id="liveClock" style="margin-top:10px; font-size:12px; font-weight:700; color:var(--muted); text-align:center;"></div>
-        </div>
-
-        <div class="card">
-          <div class="card-title">2. Chauffeur & Véhicule</div>
+          <div class="card-title">1. Chauffeur & Véhicule</div>
           <div class="field">
-            <label>Nom du chauffeur</label>
-            <input type="text" id="driverName" placeholder="Ex: Julien M." oninput="syncDriverName(this.value)" />
+            <label>Prénom du chauffeur</label>
+            <select id="driverName" onchange="syncDriverName(this.value)">
+              <option value="">-- Sélectionnez votre prénom --</option>
+            </select>
           </div>
           <div class="field">
             <label>Véhicule</label>
@@ -584,6 +573,25 @@
             <div id="lastKmInfo"></div>
             <div id="kmWarnBox" class="km-warn hidden"></div>
           </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title" id="creneauCardTitle">2. Prise ou fin de service</div>
+          <div class="seg" id="dailyShiftSeg">
+            <button type="button" class="seg-btn active" id="btnMatin" onclick="setCreneau('Matin')">☀️ Matin</button>
+            <button type="button" class="seg-btn" id="btnSoir" onclick="setCreneau('Soir')">🌙 Soir</button>
+          </div>
+          <div id="taxiWeeklyBanner" class="hidden" style="background:#FEF2F2; border:1.5px solid #FCA5A5; border-radius:12px; padding:12px; color:#991B1B;">
+            <div style="font-weight:800; font-size:14px; display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+              <span>📅 Contrôle Hebdomadaire Taxi ACM</span>
+              <span class="badge b-taxi">1x / SEMAINE</span>
+            </div>
+            <p style="margin:6px 0 0; font-size:12px; line-height:1.45; color:#7F1D1D;">
+              Un seul envoi par semaine suffit (kilométrage + les 2 photos du véhicule).<br/>
+              <strong>En cas de choc ou d'anomalie</strong>, cochez l'alerte ci-dessous pour un envoi immédiat.
+            </p>
+          </div>
+          <div id="liveClock" style="margin-top:10px; font-size:12px; font-weight:700; color:var(--muted); text-align:center;"></div>
         </div>
 
         <div class="card">
@@ -639,8 +647,10 @@
             <span id="medTypeBadge" class="badge b-neon">FLOTTE</span>
           </div>
           <div class="field">
-            <label>Nom du chauffeur</label>
-            <input type="text" id="medDriverName" placeholder="Ex: Julien M." oninput="syncDriverName(this.value)" />
+            <label>Prénom du chauffeur</label>
+            <select id="medDriverName" onchange="syncDriverName(this.value)">
+              <option value="">-- Sélectionnez votre prénom --</option>
+            </select>
           </div>
           <div class="field">
             <label>Véhicule (Ambulance, VSL, Taxi)</label>
@@ -680,8 +690,10 @@
             <span class="badge b-neon">O₂</span>
           </div>
           <div class="field">
-            <label>Nom du chauffeur</label>
-            <input type="text" id="o2DriverName" placeholder="Ex: Julien M." oninput="syncDriverName(this.value)" />
+            <label>Prénom du chauffeur</label>
+            <select id="o2DriverName" onchange="syncDriverName(this.value)">
+              <option value="">-- Sélectionnez votre prénom --</option>
+            </select>
           </div>
           <div class="field">
             <label>Ambulance</label>
@@ -773,14 +785,16 @@
 
     <!-- ================= MODE RESPONSABLE ================= -->
     <section id="viewAdmin" class="hidden">
-      <div class="subtabs subtabs-5">
+      <div class="subtabs subtabs-6">
         <button type="button" class="subtab-btn active" id="tabAdmDaily" onclick="switchAdminTab('daily')">📋 Quotidiens</button>
         <button type="button" class="subtab-btn" id="tabAdmMed" onclick="switchAdminTab('medical')">🏥 Médical</button>
         <button type="button" class="subtab-btn" id="tabAdmO2" onclick="switchAdminTab('o2')">🫧 O2</button>
         <button type="button" class="subtab-btn" id="tabAdmMissing" onclick="switchAdminTab('missing')">⏳ Manquants <span id="missingTabBadge" class="badge b-err" style="margin-left:4px; display:none;">0</span></button>
-        <button type="button" class="subtab-btn" id="tabAdmFleet" onclick="switchAdminTab('fleet')">🚑 Flotte</button>
+        <button type="button" class="subtab-btn" id="tabAdmFleet" onclick="switchAdminTab('fleet')">🚑 Flotte <span id="fleetTabBadge" class="badge b-warn" style="margin-left:4px; display:none;">0</span></button>
+        <button type="button" class="subtab-btn" id="tabAdmDrivers" onclick="switchAdminTab('drivers')">👤 Chauffeurs</button>
       </div>
 
+      <!-- === SOUS-ONGLET : CONTRÔLES QUOTIDIENS (RESPONSABLE) === -->
       <div id="adminDailyPane">
         <div class="stats-grid" id="adminStats"></div>
 
@@ -865,13 +879,15 @@
         <div id="o2AdminList"></div>
       </div>
 
-      <!-- === SOUS-ONGLET : MANQUANTS DU JOUR === -->
+      <!-- === SOUS-ONGLET : MANQUANTS DU JOUR & HEBDO TAXIS === -->
       <div id="adminMissingPane" class="hidden">
         <div class="missing-card" id="missingDailyPanel"></div>
       </div>
 
-      <!-- === SOUS-ONGLET : GESTION DE LA FLOTTE (A1, V1, T12 & IMMATRICULATIONS) === -->
+      <!-- === SOUS-ONGLET : GESTION DE LA FLOTTE (A1, V1, T12, CT, RÉVISION & TAXIMÈTRE) === -->
       <div id="adminFleetPane" class="hidden">
+        <div id="fleetAlertsBanner" class="hidden"></div>
+
         <div class="card">
           <div class="card-title">
             <span>➕ Ajouter un véhicule</span>
@@ -884,7 +900,7 @@
             </div>
             <div class="field" style="margin-bottom:0;">
               <label>Type</label>
-              <select id="newVehType">
+              <select id="newVehType" onchange="toggleNewVehTaximetreField()">
                 <option value="Ambulance">Ambulance</option>
                 <option value="VSL">VSL</option>
                 <option value="Taxi">Taxi</option>
@@ -894,6 +910,18 @@
               <label>Immatriculation</label>
               <input type="text" id="newVehPlate" placeholder="Ex: AB-123-CD" />
             </div>
+            <div class="field" style="margin-bottom:0;">
+              <label>Prochain Contrôle Technique</label>
+              <input type="date" id="newVehCtDate" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label>Prochaine Révision (km)</label>
+              <input type="number" inputmode="numeric" id="newVehRevKm" placeholder="Ex: 165000" />
+            </div>
+            <div class="field hidden" id="newVehTaximetreWrap" style="margin-bottom:0;">
+              <label style="color:#B91C1C;">🚕 Visite périodique Taximètre</label>
+              <input type="date" id="newVehTaximetreDate" />
+            </div>
           </div>
           <button class="btn btn-primary" style="width:100%;" onclick="addVehicle()">➕ Ajouter le véhicule</button>
         </div>
@@ -901,7 +929,7 @@
         <div class="card">
           <div class="card-title">
             <span>🚑 Véhicules enregistrés (<span id="fleetCountBadge">0</span>)</span>
-            <button class="btn btn-outline btn-sm" onclick="loadVehicules().then(renderFleetList)">🔄 Actualiser</button>
+            <button class="btn btn-outline btn-sm" onclick="refreshFleetAndMaint()">🔄 Actualiser</button>
           </div>
           <div class="toolbar" style="margin-bottom:12px;">
             <input type="text" id="fleetSearchInput" placeholder="Rechercher A1, V1, T12 ou immatriculation..." oninput="renderFleetList()" />
@@ -910,9 +938,54 @@
               <option value="Ambulance">🔵 Ambulances</option>
               <option value="VSL">🟢 VSL</option>
               <option value="Taxi">🔴 Taxis</option>
+              <option value="maint_alert">⚠️ Entretiens / CT / Taximètre</option>
             </select>
           </div>
           <div id="fleetList"></div>
+        </div>
+      </div>
+
+      <!-- === SOUS-ONGLET : GESTION DES CHAUFFEURS === -->
+      <div id="adminDriversPane" class="hidden">
+        <div class="card">
+          <div class="card-title">
+            <span>➕ Ajouter un chauffeur / salarié</span>
+            <span class="badge b-neon">EFFECTIF</span>
+          </div>
+          <div class="fleet-add-grid">
+            <div class="field" style="margin-bottom:0;">
+              <label>Prénom (ou Prénom + initiale)</label>
+              <input type="text" id="newDriverPrenom" placeholder="Ex: JULIEN M" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label>Catégorie & Couleur</label>
+              <select id="newDriverRole">
+                <option value="Ambulancier">🔵 Ambulancier (DEA) — Bleu</option>
+                <option value="Auxiliaire">🟢 Auxiliaire — Vert</option>
+                <option value="Taxi">🔴 Taxi — Rouge</option>
+                <option value="Bureau">🟡 Bureau — Jaune</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn btn-primary" style="width:100%;" onclick="addDriverToList()">➕ Ajouter à la liste déroulante</button>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>👤 Liste officielle des chauffeurs (<span id="driversCountBadge">0</span>)</span>
+            <button class="btn btn-outline btn-sm" onclick="resetDefaultDriversList()">↺ Réinitialiser liste</button>
+          </div>
+          <div class="toolbar" style="margin-bottom:12px;">
+            <input type="text" id="driversSearchInput" placeholder="Rechercher un prénom..." oninput="renderAdminDriversList()" />
+            <select id="driversRoleFilter" style="width:auto;" onchange="renderAdminDriversList()">
+              <option value="all">Tous (45)</option>
+              <option value="Ambulancier">🔵 Ambulanciers (Bleu)</option>
+              <option value="Auxiliaire">🟢 Auxiliaires (Vert)</option>
+              <option value="Taxi">🔴 Taxis (Rouge)</option>
+              <option value="Bureau">🟡 Bureaux (Jaune)</option>
+            </select>
+          </div>
+          <div id="adminDriversList"></div>
         </div>
       </div>
     </section>
@@ -933,7 +1006,7 @@
     </div>
   </div>
 
-  <!-- MODAL CONFIRMATION PERSONNALISÉE (remplace confirm()) -->
+  <!-- MODAL CONFIRMATION PERSONNALISÉE -->
   <div class="modal-bg" id="confirmModal">
     <div class="modal" style="max-width:380px;">
       <div class="modal-head">
@@ -1001,6 +1074,65 @@
     const O2_ASSIGN_KEY = "payan_o2_assignments_v1";
     const O2_CONTROLS_KEY = "payan_o2_controls_v1";
     const MED_EXPIRIES_KEY = "payan_med_expiries_v1";
+    const DRIVERS_LIST_KEY = "payan_drivers_roster_v1";
+    const FLEET_MAINT_KEY = "payan_fleet_maint_v1";
+
+    // Liste officielle pré-remplie depuis la grille PAYAN (sans codes alarme)
+    const DEFAULT_DRIVERS_ROSTER = [
+      // AMBULANCIERS (DEA) -> Bleu
+      { nom: "LUCAS", role: "Ambulancier" },
+      { nom: "JEROME", role: "Ambulancier" },
+      { nom: "GUILLAUME", role: "Ambulancier" },
+      { nom: "REMY", role: "Ambulancier" },
+      { nom: "JEAN FABIEN", role: "Ambulancier" },
+      { nom: "MANON", role: "Ambulancier" },
+      { nom: "SANDRINE", role: "Ambulancier" },
+      { nom: "SYLVAIN", role: "Ambulancier" },
+      { nom: "MYRIAM", role: "Ambulancier" },
+      { nom: "PHILIPPE", role: "Ambulancier" },
+      { nom: "CATHERINE M", role: "Ambulancier" },
+      { nom: "MARJORIE", role: "Ambulancier" },
+      { nom: "ISABELLE", role: "Ambulancier" },
+      { nom: "LAETITIA", role: "Ambulancier" },
+      // AUXILIAIRES -> Vert
+      { nom: "JONATHAN B", role: "Auxiliaire" },
+      { nom: "ROXY", role: "Auxiliaire" },
+      { nom: "CYNTHIA", role: "Auxiliaire" },
+      { nom: "ROXANNE", role: "Auxiliaire" },
+      { nom: "MATHIAS", role: "Auxiliaire" },
+      { nom: "LAURENT", role: "Auxiliaire" },
+      { nom: "CHARLOTTE G", role: "Auxiliaire" },
+      { nom: "MATHIS", role: "Auxiliaire" },
+      { nom: "FRANCK", role: "Auxiliaire" },
+      { nom: "STEPHANE", role: "Auxiliaire" },
+      { nom: "LOUIS F", role: "Auxiliaire" },
+      { nom: "CORINNE", role: "Auxiliaire" },
+      { nom: "VALERIE", role: "Auxiliaire" },
+      { nom: "LAURENCE", role: "Auxiliaire" },
+      { nom: "MATHIEU", role: "Auxiliaire" },
+      // TAXIS -> Rouge
+      { nom: "CATHERINE A", role: "Taxi" },
+      { nom: "FREDERIC", role: "Taxi" },
+      { nom: "PATRICIA", role: "Taxi" },
+      { nom: "RENAN", role: "Taxi" },
+      { nom: "NADIA", role: "Taxi" },
+      { nom: "DAMIEN", role: "Taxi" },
+      { nom: "STEPHANIE", role: "Taxi" },
+      { nom: "JOAN", role: "Taxi" },
+      { nom: "MICHEL BLAYZAC", role: "Taxi" },
+      // BUREAUX -> Jaune
+      { nom: "MATHILDE", role: "Bureau" },
+      { nom: "LINDA", role: "Bureau" },
+      { nom: "JUSTINE", role: "Bureau" },
+      { nom: "JENNYFER", role: "Bureau" },
+      { nom: "SIMON", role: "Bureau" },
+      { nom: "ALEX", role: "Bureau" },
+      { nom: "CORENTIN", role: "Bureau" }
+    ];
+
+    let driversRoster = DEFAULT_DRIVERS_ROSTER.map(d => ({ ...d }));
+    let fleetMaintenanceByVeh = {};
+    let latestKmByVeh = {};
 
     const MED_EXPIRY_ITEMS = [
       { key: "kit_sang", group: "🧰 KIT 1er secours", label: "KIT SANG" },
@@ -1023,11 +1155,25 @@
     function init() {
       setCreneau(creneau);
       try {
+        const savedRoster = localStorage.getItem(DRIVERS_LIST_KEY);
+        if (savedRoster) {
+          const parsedRoster = JSON.parse(savedRoster);
+          if (Array.isArray(parsedRoster) && parsedRoster.length) {
+            driversRoster = parsedRoster;
+          }
+        }
+        const savedMaint = localStorage.getItem(FLEET_MAINT_KEY);
+        if (savedMaint) {
+          fleetMaintenanceByVeh = JSON.parse(savedMaint) || {};
+        }
+      } catch (e) {}
+
+      renderDriverSelects();
+
+      try {
         const savedDriver = localStorage.getItem(DRIVER_NAME_KEY);
         if (savedDriver) {
-          document.getElementById("driverName").value = savedDriver;
-          document.getElementById("medDriverName").value = savedDriver;
-          document.getElementById("o2DriverName").value = savedDriver;
+          syncDriverName(savedDriver);
         }
         const savedO2Assign = localStorage.getItem(O2_ASSIGN_KEY);
         if (savedO2Assign) {
@@ -1062,6 +1208,75 @@
       if (btnS) btnS.classList.toggle("active", c === "Soir");
     }
 
+    function driverRoleEmoji(role) {
+      if (role === "Ambulancier") return "🔵";
+      if (role === "Auxiliaire") return "🟢";
+      if (role === "Taxi") return "🔴";
+      if (role === "Bureau") return "🟡";
+      return "👤";
+    }
+
+    function driverRoleBadgeClass(role) {
+      if (role === "Ambulancier") return "b-ambu";
+      if (role === "Auxiliaire") return "b-vsl";
+      if (role === "Taxi") return "b-taxi";
+      if (role === "Bureau") return "b-bureau";
+      return "b-creneau";
+    }
+
+    function driverRoleOptionStyle(role) {
+      if (role === "Ambulancier") return "color:#1D4ED8; background-color:#EFF6FF; font-weight:700;";
+      if (role === "Auxiliaire") return "color:#15803D; background-color:#F0FDF4; font-weight:700;";
+      if (role === "Taxi") return "color:#B91C1C; background-color:#FEF2F2; font-weight:700;";
+      if (role === "Bureau") return "color:#B45309; background-color:#FFFBEB; font-weight:700;";
+      return "";
+    }
+
+    function updateDriverSelectColor(selectId) {
+      const sel = document.getElementById(selectId);
+      if (!sel) return;
+      sel.classList.remove("sel-ambu", "sel-vsl", "sel-taxi", "sel-bureau");
+      const val = (sel.value || "").trim().toUpperCase();
+      if (!val) return;
+      const drv = driversRoster.find(d => String(d.nom || "").trim().toUpperCase() === val);
+      if (!drv) return;
+      if (drv.role === "Ambulancier") sel.classList.add("sel-ambu");
+      else if (drv.role === "Auxiliaire") sel.classList.add("sel-vsl");
+      else if (drv.role === "Taxi") sel.classList.add("sel-taxi");
+      else if (drv.role === "Bureau") sel.classList.add("sel-bureau");
+    }
+
+    function renderDriverSelects() {
+      const groups = [
+        { role: "Ambulancier", label: "🔵 Ambulanciers (DEA)" },
+        { role: "Auxiliaire", label: "🟢 Auxiliaires" },
+        { role: "Taxi", label: "🔴 Taxis" },
+        { role: "Bureau", label: "🟡 Bureaux" }
+      ];
+
+      const optionsHtml = `<option value="">-- Sélectionnez votre prénom --</option>` + groups.map(g => {
+        const members = driversRoster.filter(d => d.role === g.role);
+        if (!members.length) return "";
+        return `<optgroup label="${escapeHtml(g.label)}">` + members.map(m =>
+          `<option value="${escapeHtml(m.nom)}" style="${driverRoleOptionStyle(m.role)}">${driverRoleEmoji(m.role)} ${escapeHtml(m.nom)} (${escapeHtml(m.role)})</option>`
+        ).join("") + `</optgroup>`;
+      }).join("");
+
+      ["driverName", "medDriverName", "o2DriverName"].forEach(id => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        const prev = sel.value;
+        sel.innerHTML = optionsHtml;
+        if (prev) {
+          if (!driversRoster.some(d => d.nom === prev)) {
+            sel.insertAdjacentHTML("beforeend", `<option value="${escapeHtml(prev)}">${escapeHtml(prev)}</option>`);
+          }
+          sel.value = prev;
+        }
+        updateDriverSelectColor(id);
+      });
+    }
+
     function toggleAnomalieUI() {
       const chk = document.getElementById("anomalieCheck");
       const checked = chk ? chk.checked : false;
@@ -1078,14 +1293,157 @@
     }
 
     function syncDriverName(val) {
+      const clean = String(val || "").trim();
       ["driverName", "medDriverName", "o2DriverName"].forEach(id => {
         const el = document.getElementById(id);
-        if (el && el.value !== val) el.value = val;
+        if (el) {
+          if (clean && !Array.from(el.options).some(o => o.value === clean)) {
+            el.insertAdjacentHTML("beforeend", `<option value="${escapeHtml(clean)}">${escapeHtml(clean)}</option>`);
+          }
+          if (el.value !== clean) el.value = clean;
+          updateDriverSelectColor(id);
+        }
       });
       try {
-        if (val.trim()) localStorage.setItem(DRIVER_NAME_KEY, val.trim());
+        if (clean) localStorage.setItem(DRIVER_NAME_KEY, clean);
         else localStorage.removeItem(DRIVER_NAME_KEY);
       } catch (e) {}
+    }
+
+    function saveDriversRosterLocal() {
+      try { localStorage.setItem(DRIVERS_LIST_KEY, JSON.stringify(driversRoster)); } catch (e) {}
+    }
+
+    async function syncDriversRosterToSupabase() {
+      if (!sb) return;
+      try {
+        await sb.from("controles_medicaux").insert([{
+          chauffeur: "Responsable",
+          vehicule_nom: "DRIVERS_ROSTER",
+          vehicule_type: "DRIVERS_LIST",
+          immatriculation: "",
+          o2_bouteille_1: "",
+          o2_bouteille_2: "",
+          o2_peremption_1: null,
+          o2_peremption_2: null,
+          peremptions: [],
+          commentaire: JSON.stringify({ kind: "drivers_roster", list: driversRoster }),
+          alerte: false
+        }]);
+      } catch (e) {}
+    }
+
+    async function hydrateDriversRosterFromSupabase() {
+      if (!sb) return;
+      try {
+        const { data, error } = await sb
+          .from("controles_medicaux")
+          .select("commentaire")
+          .eq("vehicule_type", "DRIVERS_LIST")
+          .order("created_at", { ascending: false })
+          .limit(1);
+
+        if (!error && data && data.length && data[0].commentaire) {
+          const parsed = JSON.parse(data[0].commentaire);
+          if (parsed && Array.isArray(parsed.list) && parsed.list.length) {
+            driversRoster = parsed.list;
+            saveDriversRosterLocal();
+            renderDriverSelects();
+          }
+        }
+      } catch (e) {}
+    }
+
+    function renderAdminDriversList() {
+      const box = document.getElementById("adminDriversList");
+      const countBadge = document.getElementById("driversCountBadge");
+      if (!box) return;
+      const q = (document.getElementById("driversSearchInput")?.value || "").trim().toLowerCase();
+      const fRole = document.getElementById("driversRoleFilter")?.value || "all";
+
+      const filtered = driversRoster.filter(d => {
+        if (fRole !== "all" && d.role !== fRole) return false;
+        if (q && !`${d.nom} ${d.role}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      if (countBadge) countBadge.textContent = String(driversRoster.length);
+
+      if (!filtered.length) {
+        box.innerHTML = `<div class="empty">Aucun prénom trouvé sur ce filtre.</div>`;
+        return;
+      }
+
+      box.innerHTML = filtered.map(d => {
+        const rowCls = d.role === "Ambulancier" ? "fleet-ambu" : (d.role === "Auxiliaire" ? "fleet-vsl" : (d.role === "Taxi" ? "fleet-taxi" : "fleet-bureau"));
+        return `
+          <div class="fleet-row ${rowCls}">
+            <div>
+              <strong>${driverRoleEmoji(d.role)} ${escapeHtml(d.nom)}</strong>
+              <span class="badge ${driverRoleBadgeClass(d.role)}" style="margin-left:6px;">${escapeHtml(d.role)}</span>
+            </div>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <select onchange="changeDriverRole('${escapeHtml(d.nom)}', this.value)" style="padding:6px 8px; font-size:12px; width:auto;">
+                <option value="Ambulancier" ${d.role === "Ambulancier" ? "selected" : ""}>🔵 Ambulancier</option>
+                <option value="Auxiliaire" ${d.role === "Auxiliaire" ? "selected" : ""}>🟢 Auxiliaire</option>
+                <option value="Taxi" ${d.role === "Taxi" ? "selected" : ""}>🔴 Taxi</option>
+                <option value="Bureau" ${d.role === "Bureau" ? "selected" : ""}>🟡 Bureau</option>
+              </select>
+              <button type="button" class="btn btn-danger btn-sm" onclick="removeDriverFromList('${escapeHtml(d.nom)}')" title="Supprimer">🗑️</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function addDriverToList() {
+      const nom = (document.getElementById("newDriverPrenom")?.value || "").trim().toUpperCase();
+      const role = document.getElementById("newDriverRole")?.value || "Ambulancier";
+      if (!nom) { showToast("Indiquez un prénom"); return; }
+      if (driversRoster.some(d => d.nom.toUpperCase() === nom)) {
+        showToast("Ce prénom est déjà dans la liste");
+        return;
+      }
+      driversRoster.push({ nom, role });
+      document.getElementById("newDriverPrenom").value = "";
+      saveDriversRosterLocal();
+      renderDriverSelects();
+      renderAdminDriversList();
+      await syncDriversRosterToSupabase();
+      showToast(`✅ ${nom} ajouté (${role}) !`);
+    }
+
+    async function changeDriverRole(nom, newRole) {
+      const item = driversRoster.find(d => d.nom === nom);
+      if (!item) return;
+      item.role = newRole;
+      saveDriversRosterLocal();
+      renderDriverSelects();
+      renderAdminDriversList();
+      await syncDriversRosterToSupabase();
+      showToast(`✅ Catégorie mise à jour pour ${nom}`);
+    }
+
+    function removeDriverFromList(nom) {
+      openConfirm(`Retirer ${nom} de la liste des chauffeurs ?`, async () => {
+        driversRoster = driversRoster.filter(d => d.nom !== nom);
+        saveDriversRosterLocal();
+        renderDriverSelects();
+        renderAdminDriversList();
+        await syncDriversRosterToSupabase();
+        showToast(`${nom} retiré de la liste`);
+      });
+    }
+
+    function resetDefaultDriversList() {
+      openConfirm("Rétablir la liste officielle des 45 prénoms ?", async () => {
+        driversRoster = DEFAULT_DRIVERS_ROSTER.map(d => ({ ...d }));
+        saveDriversRosterLocal();
+        renderDriverSelects();
+        renderAdminDriversList();
+        await syncDriversRosterToSupabase();
+        showToast("✅ Liste officielle rétablie");
+      }, "Rétablir", "btn-primary");
     }
 
     function openConfirm(message, onConfirm, okLabel = "Supprimer", okClass = "btn-danger") {
@@ -1136,11 +1494,13 @@
       document.getElementById("adminO2Pane").classList.toggle("hidden", tab !== "o2");
       document.getElementById("adminMissingPane").classList.toggle("hidden", tab !== "missing");
       document.getElementById("adminFleetPane").classList.toggle("hidden", tab !== "fleet");
+      document.getElementById("adminDriversPane").classList.toggle("hidden", tab !== "drivers");
       document.getElementById("tabAdmDaily").classList.toggle("active", tab === "daily");
       document.getElementById("tabAdmMed").classList.toggle("active", tab === "medical");
       document.getElementById("tabAdmO2").classList.toggle("active", tab === "o2");
       document.getElementById("tabAdmMissing").classList.toggle("active", tab === "missing");
       document.getElementById("tabAdmFleet").classList.toggle("active", tab === "fleet");
+      document.getElementById("tabAdmDrivers").classList.toggle("active", tab === "drivers");
       if (tab === "medical") loadMedAdminData();
       if (tab === "o2") loadO2AdminData();
       if (tab === "missing") renderMissingDailyPanel();
@@ -1148,12 +1508,34 @@
         editingVehicleId = null;
         renderFleetList();
       }
+      if (tab === "drivers") {
+        renderAdminDriversList();
+      }
     }
 
     async function onDailyVehicleChange() {
       updateSelectColor("vehicleSelect");
       const vehId = document.getElementById("vehicleSelect").value;
       const veh = vehicules.find(v => String(v.id) === String(vehId));
+      const isTaxi = Boolean(veh && veh.type === "Taxi");
+
+      const shiftSeg = document.getElementById("dailyShiftSeg");
+      const taxiBanner = document.getElementById("taxiWeeklyBanner");
+      const titleEl = document.getElementById("creneauCardTitle");
+
+      if (shiftSeg) shiftSeg.classList.toggle("hidden", isTaxi);
+      if (taxiBanner) taxiBanner.classList.toggle("hidden", !isTaxi);
+
+      if (isTaxi) {
+        creneau = "Hebdo";
+        if (titleEl) titleEl.textContent = "2. Contrôle Hebdomadaire Taxi ACM";
+      } else {
+        if (titleEl) titleEl.textContent = "2. Prise ou fin de service";
+        if (creneau === "Hebdo") {
+          setCreneau(new Date().getHours() < 14 ? "Matin" : "Soir");
+        }
+      }
+
       await fetchLastKmForVehicle(veh);
     }
 
@@ -1177,6 +1559,7 @@
 
         if (!error && data && data.length && data[0].kilometrage != null) {
           lastVehicleKm = Number(data[0].kilometrage);
+          latestKmByVeh[normVehKey(veh.nom)] = lastVehicleKm;
           const dStr = data[0].created_at
             ? new Date(data[0].created_at).toLocaleDateString("fr-FR")
             : "";
@@ -1235,18 +1618,25 @@
         }
         vehicules = (data || []).sort(compareVehiculesNatural);
         const sel = document.getElementById("vehicleSelect");
+        const prevDailySelected = sel ? sel.value : "";
         if (!vehicules.length) {
           sel.innerHTML = `<option value="">Aucun véhicule configuré</option>`;
         } else {
           sel.innerHTML = vehicules.map(v =>
             `<option value="${v.id}" style="${typeOptionStyle(v.type)}">${typeColorEmoji(v.type)} ${escapeHtml(v.nom)} (${escapeHtml(v.type)}) — ${escapeHtml(v.immatriculation)}</option>`
           ).join("");
+          if (prevDailySelected && vehicules.some(v => String(v.id) === String(prevDailySelected))) {
+            sel.value = prevDailySelected;
+          }
         }
         await onDailyVehicleChange();
 
-        // Chargement depuis Supabase des dates de péremption matériel médical & des codes O2
+        // Chargement depuis Supabase des listes chauffeurs, entretiens Flotte, péremptions et O2
+        await hydrateDriversRosterFromSupabase();
+        await hydrateFleetMaintenanceFromSupabase();
         await hydrateMedExpiriesFromSupabase();
         await hydrateO2FromSupabase();
+        updateFleetAlertsBadge();
 
         const medSel = document.getElementById("medVehicleSelect");
         const prevMedSelected = medSel ? medSel.value : "";
@@ -1353,11 +1743,10 @@
       const isAnomalie = document.getElementById("anomalieCheck").checked;
       const commentaire = document.getElementById("commentInput").value.trim();
 
-      if (!chauffeur) { showToast("Indiquez votre nom"); return; }
+      if (!chauffeur) { showToast("Sélectionnez votre prénom"); return; }
       if (!vehId) { showToast("Sélectionnez un véhicule"); return; }
       if (!km || isNaN(km) || km <= 0) { showToast("Indiquez le kilométrage"); return; }
 
-      // Vérification stricte des 2 photos obligatoires (3/4 Avant & 3/4 Arrière)
       const missingPhotos = PHOTO_SLOTS.filter(s => s.required && !capturedPhotos[s.key]);
       if (missingPhotos.length > 0) {
         highlightMissingPhotos = true;
@@ -1366,14 +1755,12 @@
         return;
       }
 
-      // Commentaire obligatoire si anomalie cochée
       if (isAnomalie && !commentaire) {
         showToast("⚠️ Décrivez l'anomalie dans le commentaire avant d'envoyer");
         document.getElementById("commentInput").focus();
         return;
       }
 
-      // Contrôle de cohérence du kilométrage
       if (lastVehicleKm !== null && km < lastVehicleKm) {
         openConfirm(
           `Le kilométrage saisi (${km.toLocaleString("fr-FR")} km) est inférieur au dernier relevé (${lastVehicleKm.toLocaleString("fr-FR")} km). Voulez-vous quand même envoyer ?`,
@@ -1466,7 +1853,6 @@
         return;
       }
 
-      // Remise à zéro complète du formulaire & de la checklist
       capturedPhotos = {};
       anomaliePhoto = null;
       highlightMissingPhotos = false;
@@ -1484,7 +1870,7 @@
       showToast("✅ Contrôle envoyé avec succès (photos enregistrées) !");
     }
 
-    // ================= MATÉRIEL MÉDICAL (7 DATES PAR AMBULANCE) =================
+    // ================= MATÉRIEL MÉDICAL (7 DATES PAR AMBULANCE & TROUSSE VSL/TAXI) =================
     function o2BadgeClass(val) {
       if (val === "1/4") return "b-err";
       if (val === "2/4") return "b-warn";
@@ -1834,7 +2220,7 @@
     async function submitMedical() {
       const chauffeur = document.getElementById("medDriverName").value.trim();
       const vehId = document.getElementById("medVehicleSelect").value;
-      if (!chauffeur) { showToast("Indiquez votre nom"); return; }
+      if (!chauffeur) { showToast("Sélectionnez votre prénom"); return; }
       if (!vehId) { showToast("Sélectionnez un véhicule"); return; }
 
       const veh = vehicules.find(v => String(v.id) === String(vehId));
@@ -1992,12 +2378,27 @@
       const now = new Date();
       const dateLabel = now.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
       const isAfternoon = now.getHours() >= 14;
+      const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
       const todayControles = controles.filter(c => isSameLocalDay(c.created_at, now));
 
       const rows = vehicules.map(v => {
         const matchesVeh = c =>
           (c.vehicule_nom && v.nom && c.vehicule_nom.trim().toLowerCase() === v.nom.trim().toLowerCase()) ||
           (c.immatriculation && v.immatriculation && c.immatriculation.replace(/\s+/g, "").toUpperCase() === v.immatriculation.replace(/\s+/g, "").toUpperCase());
+
+        if (v.type === "Taxi") {
+          const allTaxiCtrls = controles.filter(matchesVeh);
+          const lastTaxiCtrl = allTaxiCtrls[0] || null;
+          const isWeeklyOk = Boolean(lastTaxiCtrl && lastTaxiCtrl.created_at && new Date(lastTaxiCtrl.created_at) >= sevenDaysAgo);
+          return {
+            vehicule: v,
+            isTaxiWeekly: true,
+            lastTaxiCtrl,
+            missingMatin: false,
+            missingSoir: false,
+            allDone: isWeeklyOk
+          };
+        }
 
         const vControles = todayControles.filter(matchesVeh);
         const matinCtrl = vControles.find(c => (c.creneau || "").toLowerCase() === "matin");
@@ -2007,12 +2408,13 @@
         const missingSoir = !soirCtrl;
         const allDone = !missingMatin && !missingSoir;
 
-        return { vehicule: v, matinCtrl, soirCtrl, missingMatin, missingSoir, allDone };
+        return { vehicule: v, isTaxiWeekly: false, matinCtrl, soirCtrl, missingMatin, missingSoir, allDone };
       });
 
       const typeScopedRows = rows.filter(r => missingTypeFilter === "all" || r.vehicule.type === missingTypeFilter);
-      const missingMatinCount = typeScopedRows.filter(r => r.missingMatin).length;
-      const missingSoirCount = typeScopedRows.filter(r => r.missingSoir).length;
+      const missingMatinCount = typeScopedRows.filter(r => !r.isTaxiWeekly && r.missingMatin).length;
+      const missingSoirCount = typeScopedRows.filter(r => !r.isTaxiWeekly && r.missingSoir).length;
+      const missingTaxiWeeklyCount = typeScopedRows.filter(r => r.isTaxiWeekly && !r.allDone).length;
       const incompleteCount = typeScopedRows.filter(r => !r.allDone).length;
       const totalIncompleteAllTypes = rows.filter(r => !r.allDone).length;
       const tabBadge = document.getElementById("missingTabBadge");
@@ -2041,14 +2443,32 @@
         return `<span class="pill-missing">✕ Manquant</span>`;
       };
 
+      const renderRowSlots = r => {
+        if (r.isTaxiWeekly) {
+          if (r.allDone && r.lastTaxiCtrl) {
+            const dStr = new Date(r.lastTaxiCtrl.created_at).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" });
+            return `<td colspan="2"><span class="pill-ok">✓ Hebdo à jour (le ${dStr})</span></td>`;
+          }
+          const lastStr = r.lastTaxiCtrl && r.lastTaxiCtrl.created_at
+            ? ` (dernier le ${new Date(r.lastTaxiCtrl.created_at).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })})`
+            : "";
+          return `<td colspan="2"><span class="pill-missing">✕ Contrôle hebdo à faire (> 7j)${lastStr}</span></td>`;
+        }
+        return `
+          <td>${renderSlotCell(r.matinCtrl, r.missingMatin, false)}</td>
+          <td>${renderSlotCell(r.soirCtrl, r.missingSoir, true)}</td>
+        `;
+      };
+
       panel.innerHTML = `
         <div class="missing-header">
           <div>
-            <h3>📋 Qui n'a pas fait son contrôle aujourd'hui ? <span style="font-size:12px; font-weight:700; color:var(--muted);">(${dateLabel})</span></h3>
+            <h3>📋 Suivi des contrôles (Quotidien Ambu/VSL &amp; Hebdo Taxis) <span style="font-size:12px; font-weight:700; color:var(--muted);">(${dateLabel})</span></h3>
             <div style="font-size:12px; color:var(--muted); margin-top:3px;">
               Sur la sélection : <strong style="color:var(--danger);">${missingMatinCount}</strong> sans ☀️ Matin •
-              <strong style="color:${isAfternoon ? 'var(--danger)' : 'var(--warn)'};">${missingSoirCount}</strong> sans 🌙 Soir
-              (${typeScopedRows.length - incompleteCount}/${typeScopedRows.length} complets)
+              <strong style="color:${isAfternoon ? 'var(--danger)' : 'var(--warn)'};">${missingSoirCount}</strong> sans 🌙 Soir •
+              <strong style="color:${missingTaxiWeeklyCount ? 'var(--danger)' : 'var(--success)'};">${missingTaxiWeeklyCount}</strong> Taxi(s) hebdo &gt; 7j
+              (${typeScopedRows.length - incompleteCount}/${typeScopedRows.length} à jour)
             </div>
           </div>
           <div class="missing-toggles">
@@ -2065,7 +2485,7 @@
           <button type="button" class="mini-chip ${missingTypeFilter === 'all' ? 'active' : ''}" onclick="setMissingType('all')">Tous types</button>
           <button type="button" class="mini-chip ${missingTypeFilter === 'Ambulance' ? 'active' : ''}" onclick="setMissingType('Ambulance')">🔵 Ambulances</button>
           <button type="button" class="mini-chip ${missingTypeFilter === 'VSL' ? 'active' : ''}" onclick="setMissingType('VSL')">🟢 VSL</button>
-          <button type="button" class="mini-chip ${missingTypeFilter === 'Taxi' ? 'active' : ''}" onclick="setMissingType('Taxi')">🔴 Taxis</button>
+          <button type="button" class="mini-chip ${missingTypeFilter === 'Taxi' ? 'active' : ''}" onclick="setMissingType('Taxi')">🔴 Taxis ACM (Hebdo)</button>
         </div>
 
         <div class="missing-table-wrap">
@@ -2074,7 +2494,7 @@
               <tr>
                 <th>Véhicule</th>
                 <th>Type</th>
-                <th>☀️ Matin</th>
+                <th>☀️ Matin / 📅 Hebdo</th>
                 <th>🌙 Soir</th>
               </tr>
             </thead>
@@ -2083,13 +2503,12 @@
                 <tr class="${r.allDone ? 'row-all-done' : ''}">
                   <td><strong>${escapeHtml(r.vehicule.nom)}</strong> <span style="color:var(--muted); font-size:12px;">(${escapeHtml(r.vehicule.immatriculation)})</span></td>
                   <td><span class="badge ${typeBadgeClass(r.vehicule.type)}">${escapeHtml(r.vehicule.type)}</span></td>
-                  <td>${renderSlotCell(r.matinCtrl, r.missingMatin, false)}</td>
-                  <td>${renderSlotCell(r.soirCtrl, r.missingSoir, true)}</td>
+                  ${renderRowSlots(r)}
                 </tr>
               `).join("") : `
                 <tr>
                   <td colspan="4" style="text-align:center; padding:18px; color:var(--success); font-weight:800;">
-                    ✅ Tous les contrôles du jour sont à jour sur ce filtre !
+                    ✅ Tous les contrôles (quotidiens &amp; hebdo Taxis) sont à jour sur ce filtre !
                   </td>
                 </tr>
               `}
@@ -2100,12 +2519,14 @@
     }
 
     async function loadAdminData() {
-      const { data, error } = await sb.from("controles").select("*").order("created_at", { ascending: false }).limit(200);
+      const { data, error } = await sb.from("controles").select("*").order("created_at", { ascending: false }).limit(400);
       if (error) { showToast("Erreur chargement contrôles"); return; }
       controles = data || [];
+      refreshLatestKmMapFromControles();
       renderAdminStats();
       renderMissingDailyPanel();
       renderAdminList();
+      updateFleetAlertsBadge();
     }
 
     function renderAdminStats() {
@@ -2149,12 +2570,15 @@
         const dateStr = dObj.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
         const timeStr = dObj.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
         const photoCount = Array.isArray(c.photos) ? c.photos.length : 0;
+        const creneauBadge = c.creneau === "Hebdo" || (c.vehicule_type === "Taxi" && c.creneau !== "Matin" && c.creneau !== "Soir")
+          ? `📅 Hebdo Taxi • 🕒 ${timeStr}`
+          : `${c.creneau === 'Matin' ? '☀️ Matin' : '🌙 Soir'} • 🕒 ${timeStr}`;
         return `
           <div class="report-card ${c.anomalie ? 'has-alert' : ''}" onclick="openDetail('${c.id}')">
             <div>
               <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
                 <span class="badge ${typeBadgeClass(c.vehicule_type)}">${escapeHtml(c.vehicule_nom)} • ${escapeHtml(c.vehicule_type)}</span>
-                <span class="badge b-creneau">${c.creneau === 'Matin' ? '☀️ Matin' : '🌙 Soir'} • 🕒 ${timeStr}</span>
+                <span class="badge b-creneau">${creneauBadge}</span>
                 <span class="badge ${c.anomalie ? 'b-err' : 'b-ok'}">${c.anomalie ? '⚠️ Anomalie' : '✓ RAS'}</span>
               </div>
               <div style="font-weight:800; font-size:15px;">${escapeHtml(c.chauffeur)} <span style="font-weight:500; color:var(--muted); font-size:13px;">(${escapeHtml(c.immatriculation)} • ${Number(c.kilometrage).toLocaleString('fr-FR')} km)</span></div>
@@ -2174,16 +2598,56 @@
       const timeStr = dObj.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
       const chk = c.checklist || {};
       const photos = Array.isArray(c.photos) ? c.photos : [];
+      const detailCreneauLabel = c.creneau === "Hebdo" || (c.vehicule_type === "Taxi" && c.creneau !== "Matin" && c.creneau !== "Soir")
+        ? `📅 Contrôle Hebdomadaire Taxi — Déclenché à 🕒 ${timeStr}`
+        : `${c.creneau === 'Matin' ? '☀️ Matin' : '🌙 Soir'} — Déclenché à 🕒 ${timeStr}`;
+
+      const matchedVeh = vehicules.find(v =>
+        (v.immatriculation && c.immatriculation && v.immatriculation.replace(/\s+/g, "").toUpperCase() === c.immatriculation.replace(/\s+/g, "").toUpperCase()) ||
+        (v.nom && c.vehicule_nom && normVehKey(v.nom) === normVehKey(c.vehicule_nom))
+      );
+      const vehOptionsHtml = (!matchedVeh
+        ? `<option value="" selected>${escapeHtml(c.vehicule_nom)} (${escapeHtml(c.immatriculation)}) — actuel</option>`
+        : "") + vehicules.map(v => {
+          const isSel = matchedVeh && String(matchedVeh.id) === String(v.id);
+          return `<option value="${v.id}" ${isSel ? "selected" : ""} style="${typeOptionStyle(v.type)}">${typeColorEmoji(v.type)} ${escapeHtml(v.nom)} (${escapeHtml(v.type)}) — ${escapeHtml(v.immatriculation)}</option>`;
+        }).join("");
 
       document.getElementById("detailTitle").textContent = `${c.vehicule_nom} (${c.immatriculation})`;
       document.getElementById("detailBody").innerHTML = `
         <div style="background:var(--primary-soft); color:var(--primary); padding:10px 12px; border-radius:10px; font-size:13px; font-weight:800; margin-bottom:10px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
-          <span>${c.creneau === 'Matin' ? '☀️ Matin' : '🌙 Soir'} — Déclenché à 🕒 ${timeStr}</span>
+          <span>${detailCreneauLabel}</span>
           <span style="font-weight:700; opacity:0.85;">📅 ${dateStr}</span>
         </div>
-        <p style="margin:0 0 10px; font-size:13px; color:var(--muted);">
-          <strong>${escapeHtml(c.chauffeur)}</strong> • <strong>${Number(c.kilometrage).toLocaleString('fr-FR')} km</strong>
-        </p>
+        <div style="margin:0 0 10px; font-size:13px; color:var(--muted); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+          <span><strong>${escapeHtml(c.chauffeur)}</strong> • <strong id="detailVehText">${escapeHtml(c.vehicule_nom)}</strong> • <strong id="detailKmText">${Number(c.kilometrage).toLocaleString('fr-FR')} km</strong></span>
+          <button type="button" class="btn btn-outline btn-sm" onclick="toggleEditDetailBox()">✏️ Corriger véhicule / km</button>
+        </div>
+        <div id="editDetailBox" class="hidden" style="background:#EFF6FF; padding:12px; border-radius:12px; border:1.5px solid var(--primary); margin-bottom:12px;">
+          <div style="font-size:12px; font-weight:800; color:var(--dark); margin-bottom:8px;">🔧 Corriger une erreur de saisie</div>
+          <div class="field" style="margin-bottom:8px;">
+            <label style="font-size:11px;">Véhicule déclaré</label>
+            <select id="editDetailVehSelect" style="padding:9px 10px; font-size:14px;">${vehOptionsHtml}</select>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+            <div class="field" style="margin-bottom:0;">
+              <label style="font-size:11px;">Kilométrage</label>
+              <input type="number" inputmode="numeric" id="editDetailKmInput" value="${Number(c.kilometrage)}" style="padding:9px 10px; font-size:14px;" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label style="font-size:11px;">Créneau</label>
+              <select id="editDetailCreneauSelect" style="padding:9px 10px; font-size:14px;">
+                <option value="Matin" ${c.creneau === "Matin" ? "selected" : ""}>☀️ Matin</option>
+                <option value="Soir" ${c.creneau === "Soir" ? "selected" : ""}>🌙 Soir</option>
+                <option value="Hebdo" ${c.creneau === "Hebdo" ? "selected" : ""}>📅 Hebdo (Taxi)</option>
+              </select>
+            </div>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="saveCorrectedControle('${c.id}')">💾 Enregistrer la correction</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="toggleEditDetailBox()">Annuler</button>
+          </div>
+        </div>
         ${c.anomalie ? `<div style="background:var(--danger-soft); color:var(--danger); padding:10px; border-radius:10px; font-weight:700; margin-bottom:10px;">⚠️ Anomalie signalée</div>` : ""}
         ${c.commentaire ? `<div style="background:#F8FAFC; padding:10px; border-radius:10px; border:1px solid var(--border); margin-bottom:10px; font-size:13px;"><strong>Commentaire :</strong> ${escapeHtml(c.commentaire)}</div>` : ""}
         <div style="font-size:13px; margin-bottom:12px;">
@@ -2211,6 +2675,56 @@
       document.getElementById("detailModal").classList.add("open");
     }
 
+    function toggleEditDetailBox() {
+      const box = document.getElementById("editDetailBox");
+      if (!box) return;
+      box.classList.toggle("hidden");
+      if (!box.classList.contains("hidden")) {
+        const inp = document.getElementById("editDetailKmInput");
+        if (inp) inp.focus();
+      }
+    }
+
+    async function saveCorrectedControle(id) {
+      const c = controles.find(x => String(x.id) === String(id));
+      if (!c) return;
+
+      const vehId = document.getElementById("editDetailVehSelect")?.value || "";
+      const newKm = parseInt(document.getElementById("editDetailKmInput")?.value || "", 10);
+      const newCreneau = document.getElementById("editDetailCreneauSelect")?.value || c.creneau;
+
+      if (!newKm || isNaN(newKm) || newKm <= 0) {
+        showToast("Saisissez un kilométrage valide");
+        return;
+      }
+
+      const selectedVeh = vehicules.find(v => String(v.id) === String(vehId));
+      const updatePayload = {
+        kilometrage: newKm,
+        creneau: newCreneau
+      };
+
+      if (selectedVeh) {
+        updatePayload.vehicule_nom = selectedVeh.nom;
+        updatePayload.vehicule_type = selectedVeh.type;
+        updatePayload.immatriculation = selectedVeh.immatriculation;
+      }
+
+      const { error } = await sb.from("controles").update(updatePayload).eq("id", id);
+      if (error) {
+        showToast("Erreur mise à jour : " + error.message);
+        return;
+      }
+
+      await loadAdminData();
+      renderFleetList();
+      await onDailyVehicleChange();
+      openDetail(id);
+
+      const finalVehName = selectedVeh ? selectedVeh.nom : c.vehicule_nom;
+      showToast(`✅ Contrôle corrigé (${finalVehName} • ${newKm.toLocaleString("fr-FR")} km) !`);
+    }
+
     function deleteControle(id) {
       openConfirm("Supprimer définitivement cette fiche ?", async () => {
         await sb.from("controles").delete().eq("id", id);
@@ -2220,7 +2734,182 @@
       });
     }
 
-    // ================= GESTION FLOTTE =================
+    // ================= GESTION FLOTTE, ENTRETIENS, CT & TAXIMÈTRE =================
+    function saveFleetMaintenanceLocal() {
+      try { localStorage.setItem(FLEET_MAINT_KEY, JSON.stringify(fleetMaintenanceByVeh)); } catch (e) {}
+    }
+
+    async function syncFleetMaintenanceToSupabase(vehNom, maintObj) {
+      const vKey = normVehKey(vehNom);
+      if (!sb || !vKey) return;
+      const veh = vehicules.find(v => normVehKey(v.nom) === vKey);
+      try {
+        await sb.from("controles_medicaux").insert([{
+          chauffeur: "Responsable",
+          vehicule_nom: vKey,
+          vehicule_type: "FLEET_MAINT",
+          immatriculation: veh ? veh.immatriculation : "",
+          o2_bouteille_1: "",
+          o2_bouteille_2: "",
+          o2_peremption_1: null,
+          o2_peremption_2: null,
+          peremptions: [],
+          commentaire: JSON.stringify({
+            kind: "fleet_maint",
+            ct_date: maintObj.ct_date || "",
+            revision_km: maintObj.revision_km || null,
+            taximetre_date: maintObj.taximetre_date || ""
+          }),
+          alerte: false
+        }]);
+      } catch (e) {}
+    }
+
+    async function hydrateFleetMaintenanceFromSupabase() {
+      if (!sb) return;
+      try {
+        const { data, error } = await sb
+          .from("controles_medicaux")
+          .select("vehicule_nom, commentaire")
+          .eq("vehicule_type", "FLEET_MAINT")
+          .order("created_at", { ascending: false })
+          .limit(300);
+
+        if (error || !Array.isArray(data)) return;
+        const seen = new Set();
+        for (const row of data) {
+          const vKey = normVehKey(row.vehicule_nom);
+          if (!vKey || seen.has(vKey) || !row.commentaire) continue;
+          try {
+            const meta = JSON.parse(row.commentaire);
+            if (meta && meta.kind === "fleet_maint") {
+              seen.add(vKey);
+              fleetMaintenanceByVeh[vKey] = {
+                ct_date: String(meta.ct_date || "").trim(),
+                revision_km: meta.revision_km ? Number(meta.revision_km) : null,
+                taximetre_date: String(meta.taximetre_date || "").trim()
+              };
+            }
+          } catch (e) {}
+        }
+        saveFleetMaintenanceLocal();
+      } catch (e) {}
+    }
+
+    function refreshLatestKmMapFromControles() {
+      const map = {};
+      for (const c of controles) {
+        const vKey = normVehKey(c.vehicule_nom);
+        const km = Number(c.kilometrage);
+        if (vKey && !isNaN(km) && km > 0 && map[vKey] === undefined) {
+          map[vKey] = km;
+        }
+      }
+      latestKmByVeh = map;
+    }
+
+    function getVehicleMaintenanceStatus(v) {
+      const vKey = normVehKey(v.nom);
+      const maint = fleetMaintenanceByVeh[vKey] || {};
+      const currentKm = latestKmByVeh[vKey] !== undefined ? Number(latestKmByVeh[vKey]) : null;
+      const alerts = [];
+      let ctBadge = "";
+      let revBadge = "";
+      let taxiBadge = "";
+
+      // 1. Contrôle Technique (alerte <= 30 jours)
+      if (maint.ct_date) {
+        const st = getExpiryStatus(maint.ct_date);
+        const frDate = new Date(maint.ct_date + "T00:00:00").toLocaleDateString("fr-FR");
+        if (st && st.level === "expired") {
+          ctBadge = `<span class="badge b-err">🚨 CT dépassé (${frDate})</span>`;
+          alerts.push(`CT dépassé (${frDate})`);
+        } else if (st && st.level === "soon") {
+          ctBadge = `<span class="badge b-warn">⏳ CT ${st.text} (${frDate})</span>`;
+          alerts.push(`CT ${st.text}`);
+        } else {
+          ctBadge = `<span class="badge b-ok">✓ CT ${frDate}</span>`;
+        }
+      }
+
+      // 2. Révision (alerte <= 1 500 km)
+      if (maint.revision_km && Number(maint.revision_km) > 0) {
+        const targetKm = Number(maint.revision_km);
+        if (currentKm !== null) {
+          const remaining = targetKm - currentKm;
+          if (remaining <= 0) {
+            revBadge = `<span class="badge b-err">🚨 Révision dépassée (+${Math.abs(remaining).toLocaleString("fr-FR")} km)</span>`;
+            alerts.push(`Révision dépassée (${targetKm.toLocaleString("fr-FR")} km)`);
+          } else if (remaining <= 1500) {
+            revBadge = `<span class="badge b-warn">⚠️ Révision dans ${remaining.toLocaleString("fr-FR")} km (${targetKm.toLocaleString("fr-FR")} km)</span>`;
+            alerts.push(`Révision dans ${remaining.toLocaleString("fr-FR")} km`);
+          } else {
+            revBadge = `<span class="badge b-ok">✓ Révision ${targetKm.toLocaleString("fr-FR")} km (reste ${remaining.toLocaleString("fr-FR")} km)</span>`;
+          }
+        } else {
+          revBadge = `<span class="badge b-creneau">🔧 Révision prévue à ${targetKm.toLocaleString("fr-FR")} km</span>`;
+        }
+      }
+
+      // 3. Visite périodique du taximètre (Taxis uniquement, alerte <= 30 jours)
+      if (v.type === "Taxi" && maint.taximetre_date) {
+        const st = getExpiryStatus(maint.taximetre_date);
+        const frDate = new Date(maint.taximetre_date + "T00:00:00").toLocaleDateString("fr-FR");
+        if (st && st.level === "expired") {
+          taxiBadge = `<span class="badge b-err">🚨 Taximètre dépassé (${frDate})</span>`;
+          alerts.push(`Taximètre dépassé (${frDate})`);
+        } else if (st && st.level === "soon") {
+          taxiBadge = `<span class="badge b-warn">⏳ Taximètre ${st.text} (${frDate})</span>`;
+          alerts.push(`Taximètre ${st.text}`);
+        } else {
+          taxiBadge = `<span class="badge b-ok">✓ Taximètre ${frDate}</span>`;
+        }
+      }
+
+      return {
+        maint,
+        currentKm,
+        alerts,
+        hasAlert: alerts.length > 0,
+        ctBadge,
+        revBadge,
+        taxiBadge
+      };
+    }
+
+    function updateFleetAlertsBadge() {
+      const badge = document.getElementById("fleetTabBadge");
+      if (!badge) return;
+      const count = vehicules.filter(v => getVehicleMaintenanceStatus(v).hasAlert).length;
+      badge.textContent = String(count);
+      badge.style.display = count > 0 ? "inline-block" : "none";
+    }
+
+    function toggleNewVehTaximetreField() {
+      const typeVal = document.getElementById("newVehType")?.value;
+      const wrap = document.getElementById("newVehTaximetreWrap");
+      if (wrap) wrap.classList.toggle("hidden", typeVal !== "Taxi");
+    }
+
+    function toggleEditVehTaximetreField() {
+      const typeVal = document.getElementById("editVehType")?.value;
+      const wrap = document.getElementById("editVehTaximetreWrap");
+      if (wrap) wrap.classList.toggle("hidden", typeVal !== "Taxi");
+    }
+
+    async function refreshFleetAndMaint() {
+      await loadVehicules();
+      if (controles.length === 0 && sb) {
+        const { data } = await sb.from("controles").select("vehicule_nom, kilometrage, created_at").order("created_at", { ascending: false }).limit(300);
+        if (data) {
+          controles = data;
+          refreshLatestKmMapFromControles();
+        }
+      }
+      renderFleetList();
+      updateFleetAlertsBadge();
+    }
+
     function openFleetModal() {
       switchAdminTab("fleet");
     }
@@ -2236,26 +2925,72 @@
     }
 
     async function saveEditVehicle(id) {
+      const prevVeh = vehicules.find(v => String(v.id) === String(id));
       const nom = document.getElementById("editVehNom").value.trim().toUpperCase();
       const type = document.getElementById("editVehType").value;
       const immatriculation = document.getElementById("editVehPlate").value.trim().toUpperCase();
+      const ct_date = (document.getElementById("editVehCtDate")?.value || "").trim();
+      const revRaw = (document.getElementById("editVehRevKm")?.value || "").trim();
+      const revision_km = revRaw ? parseInt(revRaw, 10) : null;
+      const taximetre_date = type === "Taxi" ? (document.getElementById("editVehTaximetreDate")?.value || "").trim() : "";
+
       if (!nom || !immatriculation) { showToast("Remplissez le code/nom (ex: A1) et l'immatriculation"); return; }
 
       const { error } = await sb.from("vehicules").update({ nom, type, immatriculation }).eq("id", id);
       if (error) { showToast("Erreur : " + error.message); return; }
 
+      if (prevVeh && normVehKey(prevVeh.nom) !== normVehKey(nom)) {
+        delete fleetMaintenanceByVeh[normVehKey(prevVeh.nom)];
+      }
+      const maintObj = { ct_date, revision_km, taximetre_date };
+      fleetMaintenanceByVeh[normVehKey(nom)] = maintObj;
+      saveFleetMaintenanceLocal();
+      await syncFleetMaintenanceToSupabase(nom, maintObj);
+
       editingVehicleId = null;
       await loadVehicules();
       renderFleetList();
       renderMissingDailyPanel();
-      showToast(`✅ ${nom} (${immatriculation}) modifié !`);
+      updateFleetAlertsBadge();
+      showToast(`✅ ${nom} (${immatriculation}) enregistré !`);
     }
 
     function renderFleetList() {
       const q = (document.getElementById("fleetSearchInput")?.value || "").trim().toLowerCase();
       const fType = document.getElementById("fleetTypeFilter")?.value || "all";
+
+      const alertVehs = vehicules
+        .map(v => ({ v, st: getVehicleMaintenanceStatus(v) }))
+        .filter(x => x.st.hasAlert);
+      const alertBanner = document.getElementById("fleetAlertsBanner");
+      if (alertBanner) {
+        if (alertVehs.length > 0) {
+          alertBanner.className = "missing-card";
+          alertBanner.innerHTML = `
+            <div class="missing-header" style="margin-bottom:6px;">
+              <h3 style="color:var(--danger);">⚠️ Alertes Entretien, CT &amp; Taximètre (${alertVehs.length})</h3>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              ${alertVehs.map(x => `
+                <div style="font-size:12px; padding:7px 10px; border-radius:9px; background:var(--danger-soft); border:1px solid #FECACA; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+                  <span><strong>${typeColorEmoji(x.v.type)} ${escapeHtml(x.v.nom)}</strong> (${escapeHtml(x.v.immatriculation)}) : <strong style="color:var(--danger);">${escapeHtml(x.st.alerts.join(" • "))}</strong></span>
+                  <button type="button" class="btn btn-outline btn-sm" style="padding:4px 8px; font-size:11px;" onclick="startEditVehicle('${x.v.id}')">✏️ Mettre à jour</button>
+                </div>
+              `).join("")}
+            </div>
+          `;
+        } else {
+          alertBanner.className = "hidden";
+          alertBanner.innerHTML = "";
+        }
+      }
+
       const filtered = vehicules.filter(v => {
-        if (fType !== "all" && v.type !== fType) return false;
+        if (fType === "maint_alert") {
+          if (!getVehicleMaintenanceStatus(v).hasAlert) return false;
+        } else if (fType !== "all" && v.type !== fType) {
+          return false;
+        }
         if (q) {
           const hay = `${v.nom} ${v.type} ${v.immatriculation}`.toLowerCase();
           if (!hay.includes(q)) return false;
@@ -2267,6 +3002,7 @@
       if (countEl) countEl.textContent = String(filtered.length);
 
       document.getElementById("fleetList").innerHTML = filtered.map(v => {
+        const st = getVehicleMaintenanceStatus(v);
         if (editingVehicleId === String(v.id)) {
           return `
             <div class="fleet-row" style="flex-direction:column; align-items:stretch; gap:8px; border-color:var(--primary); background:#EFF6FF;">
@@ -2277,7 +3013,7 @@
                 </div>
                 <div>
                   <label style="display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:4px;">Type</label>
-                  <select id="editVehType">
+                  <select id="editVehType" onchange="toggleEditVehTaximetreField()">
                     <option value="Ambulance" ${v.type === 'Ambulance' ? 'selected' : ''}>Ambulance</option>
                     <option value="VSL" ${v.type === 'VSL' ? 'selected' : ''}>VSL</option>
                     <option value="Taxi" ${v.type === 'Taxi' ? 'selected' : ''}>Taxi</option>
@@ -2288,6 +3024,20 @@
                 <label style="display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:4px;">Immatriculation</label>
                 <input type="text" id="editVehPlate" value="${escapeHtml(v.immatriculation)}" placeholder="Ex: AB-123-CD" />
               </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <div>
+                  <label style="display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:4px;">Prochain Contrôle Technique</label>
+                  <input type="date" id="editVehCtDate" value="${escapeHtml(st.maint.ct_date || "")}" />
+                </div>
+                <div>
+                  <label style="display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:4px;">Prochaine Révision (km)</label>
+                  <input type="number" inputmode="numeric" id="editVehRevKm" value="${escapeHtml(st.maint.revision_km || "")}" placeholder="Ex: 165000" />
+                </div>
+              </div>
+              <div id="editVehTaximetreWrap" class="${v.type === 'Taxi' ? '' : 'hidden'}">
+                <label style="display:block; font-size:11px; font-weight:700; color:#B91C1C; margin-bottom:4px;">🚕 Date de visite périodique du taximètre</label>
+                <input type="date" id="editVehTaximetreDate" value="${escapeHtml(st.maint.taximetre_date || "")}" />
+              </div>
               <div style="display:flex; gap:8px;">
                 <button class="btn btn-primary btn-sm" style="flex:1;" onclick="saveEditVehicle('${v.id}')">💾 Enregistrer</button>
                 <button class="btn btn-outline btn-sm" onclick="cancelEditVehicle()">Annuler</button>
@@ -2296,12 +3046,22 @@
           `;
         }
         return `
-          <div class="fleet-row ${fleetRowClass(v.type)}">
-            <div>
-              <strong>${escapeHtml(v.nom)}</strong> <span class="badge ${typeBadgeClass(v.type)}">${v.type}</span><br/>
-              <small style="color:var(--muted); font-weight:700;">${escapeHtml(v.immatriculation)}</small>
+          <div class="fleet-row ${fleetRowClass(v.type)}" style="align-items:flex-start;">
+            <div style="flex:1; min-width:0;">
+              <div>
+                <strong>${escapeHtml(v.nom)}</strong> <span class="badge ${typeBadgeClass(v.type)}">${v.type}</span>
+                ${st.currentKm !== null ? `<span class="badge b-creneau" style="margin-left:4px;">📍 ${st.currentKm.toLocaleString("fr-FR")} km</span>` : ""}
+              </div>
+              <small style="color:var(--muted); font-weight:700; display:block; margin-top:2px;">${escapeHtml(v.immatriculation)}</small>
+              ${(st.ctBadge || st.revBadge || st.taxiBadge) ? `
+                <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:6px;">
+                  ${st.ctBadge}
+                  ${st.revBadge}
+                  ${st.taxiBadge}
+                </div>
+              ` : ""}
             </div>
-            <div style="display:flex; gap:6px;">
+            <div style="display:flex; gap:6px; flex-shrink:0;">
               <button class="btn btn-outline btn-sm" onclick="startEditVehicle('${v.id}')">✏️ Modifier</button>
               <button class="btn btn-danger btn-sm" onclick="deleteVehicle('${v.id}', '${escapeHtml(v.nom)}')" title="Supprimer">🗑️</button>
             </div>
@@ -2314,14 +3074,31 @@
       const nom = document.getElementById("newVehNom").value.trim().toUpperCase();
       const type = document.getElementById("newVehType").value;
       const immatriculation = document.getElementById("newVehPlate").value.trim().toUpperCase();
+      const ct_date = (document.getElementById("newVehCtDate")?.value || "").trim();
+      const revRaw = (document.getElementById("newVehRevKm")?.value || "").trim();
+      const revision_km = revRaw ? parseInt(revRaw, 10) : null;
+      const taximetre_date = type === "Taxi" ? (document.getElementById("newVehTaximetreDate")?.value || "").trim() : "";
+
       if (!nom || !immatriculation) { showToast("Remplissez le code/nom (ex: A1) et l'immatriculation"); return; }
       const { error } = await sb.from("vehicules").insert([{ nom, type, immatriculation }]);
       if (error) { showToast("Erreur : " + error.message); return; }
+
+      if (ct_date || revision_km || taximetre_date) {
+        const maintObj = { ct_date, revision_km, taximetre_date };
+        fleetMaintenanceByVeh[normVehKey(nom)] = maintObj;
+        saveFleetMaintenanceLocal();
+        await syncFleetMaintenanceToSupabase(nom, maintObj);
+      }
+
       document.getElementById("newVehNom").value = "";
       document.getElementById("newVehPlate").value = "";
+      if (document.getElementById("newVehCtDate")) document.getElementById("newVehCtDate").value = "";
+      if (document.getElementById("newVehRevKm")) document.getElementById("newVehRevKm").value = "";
+      if (document.getElementById("newVehTaximetreDate")) document.getElementById("newVehTaximetreDate").value = "";
       await loadVehicules();
       renderFleetList();
       renderMissingDailyPanel();
+      updateFleetAlertsBadge();
       showToast(`✅ ${nom} (${immatriculation}) ajouté !`);
     }
 
@@ -2577,7 +3354,6 @@
       if (inp1) inp1.value = assign.b1 || "";
       if (inp2) inp2.value = assign.b2 || "";
 
-      // Pré-sélectionne automatiquement le dernier niveau enregistré pour chaque bouteille
       setO2(1, assign.n1 || "4/4");
       setO2(2, assign.n2 || "4/4");
 
@@ -2619,7 +3395,6 @@
       renderO2PhotoSlot(num);
       setO2OcrStatus(num, "", "");
 
-      // Remise automatique à 4/4 dès qu'on initie un changement de bouteille
       setO2(num, "4/4");
       const chk = document.getElementById("o2ChangedCheck");
       if (chk) chk.checked = true;
@@ -2755,7 +3530,6 @@
         statusEl.className = "o2-barcode-status o2-status-swap";
         statusEl.textContent = res.text;
       } else {
-        // Dès qu'un nouveau numéro de code-barres est saisi/scanné, passage automatique à 4/4
         if (o2AutoResetCode[num] !== val) {
           o2AutoResetCode[num] = val;
           setO2(num, "4/4");
@@ -2778,7 +3552,6 @@
       }
     }
 
-    // Prépare les versions haute netteté (normale, contrastée et pivotée à 90°) pour code-barres & OCR
     function buildOcrCanvases(img) {
       const maxW = 1500;
       const scale = Math.min(1, maxW / img.width);
@@ -2840,7 +3613,6 @@
     async function extractBarcodeFromImage(img, prepCanvases) {
       const prep = prepCanvases || buildOcrCanvases(img);
 
-      // 1. API native BarcodeDetector
       if ("BarcodeDetector" in window) {
         try {
           const detector = new window.BarcodeDetector({
@@ -2856,7 +3628,6 @@
         } catch (e) {}
       }
 
-      // 2. Décodeur ZXing avec TRY_HARDER
       if (window.ZXing && window.ZXing.BrowserMultiFormatReader) {
         try {
           const hints = new Map();
@@ -2876,7 +3647,6 @@
         } catch (e) {}
       }
 
-      // 3. OCR Tesseract alphanumérique
       if (window.Tesseract && typeof window.Tesseract.recognize === "function") {
         try {
           const res = await window.Tesseract.recognize(prep.contrastUrl, "eng", {
@@ -3005,7 +3775,7 @@
       const code1 = document.getElementById("o2Barcode1").value.trim().toUpperCase();
       const code2 = document.getElementById("o2Barcode2").value.trim().toUpperCase();
 
-      if (!chauffeur) { showToast("Indiquez votre nom"); return; }
+      if (!chauffeur) { showToast("Sélectionnez votre prénom"); return; }
       if (!vehId) { showToast("Sélectionnez une ambulance"); return; }
       if (!code1) { showToast("Prenez en photo ou saisissez le code-barres de la Bouteille 1"); return; }
 
@@ -3370,7 +4140,6 @@
       }
       controlesMedicaux = data || [];
 
-      // Synchronise le récapitulatif par véhicule (Ambulances + VSL + Taxis) avec le dernier contrôle connu
       const seen = new Set();
       for (const row of controlesMedicaux) {
         const vKey = normVehKey(row.vehicule_nom);
