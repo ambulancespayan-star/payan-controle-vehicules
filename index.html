@@ -354,11 +354,14 @@
     }
     .subtabs-3 { grid-template-columns: repeat(3, 1fr); }
     .subtabs-4 { grid-template-columns: repeat(4, 1fr); }
+    .subtabs-5 { grid-template-columns: repeat(5, 1fr); }
     @media (max-width: 640px) {
       .subtabs-3 { gap: 5px; }
       .subtabs-3 .subtab-btn { padding: 9px 6px; font-size: 12px; }
       .subtabs-4 { gap: 5px; }
       .subtabs-4 .subtab-btn { padding: 9px 6px; font-size: 11px; }
+      .subtabs-5 { grid-template-columns: repeat(3, 1fr); gap: 5px; }
+      .subtabs-5 .subtab-btn { padding: 8px 5px; font-size: 11px; }
     }
     .subtab-btn {
       border: 2px solid transparent; background: transparent;
@@ -698,13 +701,13 @@
         </button>
       </div>
     </section>
-
-    <!-- ================= MODE RESPONSABLE (4 ONGLETS SUR UNE LIGNE) ================= -->
+    <!-- ================= MODE RESPONSABLE (5 ONGLETS) ================= -->
     <section id="viewAdmin" class="hidden">
-      <div class="subtabs subtabs-4">
+      <div class="subtabs subtabs-5">
         <button type="button" class="subtab-btn active" id="tabAdmAlerts" onclick="switchAdminTab('alerts')">🚨 À traiter <span id="alertsTabBadge" class="badge b-err" style="margin-left:3px; display:none;">0</span></button>
         <button type="button" class="subtab-btn" id="tabAdmControls" onclick="switchAdminTab('controls')">📋 Contrôles</button>
         <button type="button" class="subtab-btn" id="tabAdmMissing" onclick="switchAdminTab('missing')">⏳ Manquants <span id="missingTabBadge" class="badge b-err" style="margin-left:3px; display:none;">0</span></button>
+        <button type="button" class="subtab-btn" id="tabAdmFleet" onclick="switchAdminTab('fleet')">🚑 Flotte</button>
         <button type="button" class="subtab-btn" id="tabAdmManage" onclick="switchAdminTab('manage')">⚙️ Gestion</button>
       </div>
 
@@ -781,7 +784,27 @@
         <div class="missing-card" id="missingDailyPanel"></div>
       </div>
 
-      <!-- 4. GESTION (FLOTTE + ENTRETIENS + CHAUFFEURS) -->
+      <!-- 4. FLOTTE (AMBULANCES / VSL / TAXIS : KM, CT & TAXIMÈTRE) -->
+      <div id="adminFleetPane" class="hidden">
+        <div class="card">
+          <div class="card-title">
+            <span>🚑 État de la Flotte — Kilométrage, CT & Taximètre</span>
+            <button type="button" class="btn btn-outline btn-sm" onclick="loadAdminData()">🔄 Actualiser</button>
+          </div>
+          <div class="toolbar" style="margin-bottom:10px;">
+            <input type="text" id="fleetOverviewSearch" placeholder="Rechercher A1, V1, T12 ou immatriculation..." oninput="renderFleetOverviewTab()" />
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;" id="fleetOverviewFilterBar">
+            <button type="button" class="mini-chip active" data-type="all" onclick="setFleetOverviewType('all')">Tous</button>
+            <button type="button" class="mini-chip" data-type="Ambulance" onclick="setFleetOverviewType('Ambulance')">🔵 Ambulances</button>
+            <button type="button" class="mini-chip" data-type="VSL" onclick="setFleetOverviewType('VSL')">🟢 VSL</button>
+            <button type="button" class="mini-chip" data-type="Taxi" onclick="setFleetOverviewType('Taxi')">🔴 Taxis</button>
+          </div>
+        </div>
+        <div id="fleetOverviewSections"></div>
+      </div>
+
+      <!-- 5. GESTION (FLOTTE + ENTRETIENS + CHAUFFEURS) -->
       <div id="adminManagePane" class="hidden">
         <div class="card">
           <div class="card-title">
@@ -1057,6 +1080,7 @@
     let currentTrousseRows = [{ materiel: "", date: "" }];
     let missingScopeFilter = "incomplete";
     let missingTypeFilter = "all";
+    let fleetOverviewTypeFilter = "all";
     let confirmCallback = null;
     let resolvedAlertIds = [];
 
@@ -1376,11 +1400,13 @@
       document.getElementById("adminAlertsPane").classList.toggle("hidden", tab !== "alerts");
       document.getElementById("adminControlsPane").classList.toggle("hidden", tab !== "controls");
       document.getElementById("adminMissingPane").classList.toggle("hidden", tab !== "missing");
+      document.getElementById("adminFleetPane").classList.toggle("hidden", tab !== "fleet");
       document.getElementById("adminManagePane").classList.toggle("hidden", tab !== "manage");
 
       document.getElementById("tabAdmAlerts").classList.toggle("active", tab === "alerts");
       document.getElementById("tabAdmControls").classList.toggle("active", tab === "controls");
       document.getElementById("tabAdmMissing").classList.toggle("active", tab === "missing");
+      document.getElementById("tabAdmFleet").classList.toggle("active", tab === "fleet");
       document.getElementById("tabAdmManage").classList.toggle("active", tab === "manage");
 
       if (tab === "alerts") renderAlertsTab();
@@ -1389,6 +1415,7 @@
         renderAdminList();
       }
       if (tab === "missing") renderMissingDailyPanel();
+      if (tab === "fleet") renderFleetOverviewTab();
       if (tab === "manage") {
         editingVehicleId = null;
         renderFleetList();
@@ -2526,8 +2553,9 @@
             dueItems.push({ label: `Visite taximètre (${v.nom})`, badgeText: st.text, badgeCls: st.cls });
           }
         }
-        if (maint.next_rev_km && lastVehicleKm != null) {
-          const diffKm = Number(maint.next_rev_km) - Number(lastVehicleKm);
+        const latestKmInfo = getLatestKmForVehicle(v);
+        if (maint.next_rev_km && latestKmInfo && latestKmInfo.km != null) {
+          const diffKm = Number(maint.next_rev_km) - Number(latestKmInfo.km);
           if (diffKm <= 1500) {
             dueItems.push({
               label: `Révision (${v.nom})`,
@@ -2723,53 +2751,214 @@
       renderAdminStats();
       renderMissingDailyPanel();
       renderAdminList();
+      renderFleetOverviewTab();
       renderAlertsTab();
     }
 
-    // ================= FLOTTE & ENTRETIENS =================
-    function toggleAddVehicleForm() {
-      document.getElementById("addVehicleFormBox").classList.toggle("hidden");
-      toggleTaxiMeterField("newVehType", "newVehMeterWrap");
+    // ================= ONGLET FLOTTE (AMBULANCES / VSL / TAXIS) =================
+    function getLatestKmForVehicle(veh) {
+      if (!veh || !Array.isArray(controles) || !controles.length) return null;
+      const vNom = String(veh.nom || "").trim().toLowerCase();
+      const vPlate = String(veh.immatriculation || "").replace(/\s+/g, "").toUpperCase();
+      const found = controles.find(c => {
+        if (c.kilometrage == null) return false;
+        const cNom = String(c.vehicule_nom || "").trim().toLowerCase();
+        const cPlate = String(c.immatriculation || "").replace(/\s+/g, "").toUpperCase();
+        return (vNom && cNom === vNom) || (vPlate && cPlate === vPlate);
+      });
+      if (!found) return null;
+      return { id: found.id, km: Number(found.kilometrage), date: found.created_at || null };
     }
 
-    function toggleTaxiMeterField(typeSelectId, wrapId) {
-      const t = document.getElementById(typeSelectId)?.value || "";
-      const wrap = document.getElementById(wrapId);
-      if (wrap) wrap.classList.toggle("hidden", t !== "Taxi");
+    function setFleetOverviewType(t) {
+      fleetOverviewTypeFilter = t;
+      const bar = document.getElementById("fleetOverviewFilterBar");
+      if (bar) {
+        Array.from(bar.querySelectorAll(".mini-chip")).forEach(btn => {
+          btn.classList.toggle("active", btn.getAttribute("data-type") === t);
+        });
+      }
+      renderFleetOverviewTab();
     }
 
+    function renderFleetOverviewTab() {
+      const box = document.getElementById("fleetOverviewSections");
+      if (!box) return;
+      const q = (document.getElementById("fleetOverviewSearch")?.value || "").trim().toLowerCase();
+
+      const groups = [
+        { type: "Ambulance", title: "🔵 Ambulances", showMeter: false },
+        { type: "VSL", title: "🟢 VSL", showMeter: false },
+        { type: "Taxi", title: "🔴 Taxis", showMeter: true }
+      ].filter(g => fleetOverviewTypeFilter === "all" || g.type === fleetOverviewTypeFilter);
+
+      const html = groups.map(g => {
+        const list = vehicules
+          .filter(v => v.type === g.type)
+          .filter(v => {
+            if (!q) return true;
+            return `${v.nom} ${v.immatriculation} ${v.type}`.toLowerCase().includes(q);
+          })
+          .sort((a, b) => naturalSortVehicleName(a.nom, b.nom));
+
+        if (!list.length) return "";
+
+        return `
+          <div class="card">
+            <div class="card-title">
+              <span>${g.title}</span>
+              <span class="badge ${typeBadgeClass(g.type)}">${list.length} véhicule${list.length > 1 ? "s" : ""}</span>
+            </div>
+            <div class="missing-table-wrap">
+              <table class="missing-table">
+                <thead>
+                  <tr>
+                    <th>Véhicule</th>
+                    <th>Kilométrage</th>
+                    <th>Contrôle Technique</th>
+                    ${g.showMeter ? "<th>🚕 Taximètre (Visite annuelle)</th>" : ""}
+                    <th style="text-align:right;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${list.map(v => {
+                    const maint = fleetMaintenanceByVeh[normVehKey(v.nom)] || {};
+                    const latestKm = getLatestKmForVehicle(v);
+                    const kmCell = latestKm
+                      ? `<strong>${latestKm.km.toLocaleString("fr-FR")} km</strong>${latestKm.date ? `<br/><small style="color:var(--muted);">${new Date(latestKm.date).toLocaleDateString("fr-FR")}</small>` : ""}`
+                      : `<span style="color:var(--muted);">Non relevé</span>`;
+
+                    const ctSt = getExpiryStatus(maint.ct_date);
+                    const ctCell = ctSt
+                      ? `<span class="badge ${ctSt.cls}">${escapeHtml(ctSt.text)}</span>`
+                      : `<span class="badge b-creneau">Non renseigné</span>`;
+
+                    const meterSt = g.showMeter ? getExpiryStatus(maint.meter_date) : null;
+                    const meterCell = g.showMeter
+                      ? `<td>${meterSt ? `<span class="badge ${meterSt.cls}">${escapeHtml(meterSt.text)}</span>` : `<span class="badge b-creneau">Non renseigné</span>`}</td>`
+                      : "";
+
+                    return `
+                      <tr>
+                        <td><strong>${escapeHtml(v.nom)}</strong><br/><small style="color:var(--muted);">${escapeHtml(v.immatriculation)}</small></td>
+                        <td>${kmCell}</td>
+                        <td>${ctCell}</td>
+                        ${meterCell}
+                        <td style="text-align:right;">
+                          <button type="button" class="btn btn-outline btn-sm" onclick="openFleetMaintModal('${escapeHtml(v.nom)}')">✏️ Modifier</button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      box.innerHTML = html || `<div class="empty">Aucun véhicule trouvé sur ce filtre.</div>`;
+    }
+
+    function openFleetMaintModal(vehNom) {
+      const vKey = normVehKey(vehNom);
+      const veh = vehicules.find(v => normVehKey(v.nom) === vKey);
+      if (!veh) return;
+      const maint = fleetMaintenanceByVeh[vKey] || {};
+      const latestKm = getLatestKmForVehicle(veh);
+      const isTaxi = veh.type === "Taxi";
+
+      document.getElementById("detailTitle").textContent = `🔧 ${veh.nom} (${veh.immatriculation})`;
+      document.getElementById("detailBody").innerHTML = `
+        <div class="field">
+          <label>Dernier kilométrage relevé (km)${latestKm && latestKm.date ? ` — relevé du ${new Date(latestKm.date).toLocaleDateString("fr-FR")}` : ""}</label>
+          <input type="number" inputmode="numeric" id="modalLatestKm" placeholder="Ex: 145230" value="${latestKm ? escapeHtml(latestKm.km) : ""}" data-ctrl-id="${latestKm ? escapeHtml(latestKm.id) : ""}" />
+        </div>
+        <div class="field">
+          <label>Date du prochain Contrôle Technique</label>
+          <input type="date" id="modalCtDate" value="${escapeHtml(maint.ct_date || "")}" />
+        </div>
+        ${isTaxi ? `
+          <div class="field">
+            <label>Date de vérification annuelle du taximètre (Taxi uniquement)</label>
+            <input type="date" id="modalMeterDate" value="${escapeHtml(maint.meter_date || "")}" />
+          </div>
+        ` : ""}
+        <div class="field">
+          <label>Kilométrage de la prochaine révision (optionnel)</label>
+          <input type="number" inputmode="numeric" id="modalRevKm" placeholder="Ex: 165000" value="${escapeHtml(maint.next_rev_km || "")}" />
+        </div>
+        <div style="display:flex; gap:8px; margin-top:14px;">
+          <button type="button" class="btn btn-outline" style="flex:1;" onclick="closeModal('detailModal')">Annuler</button>
+          <button type="button" class="btn btn-primary" style="flex:1;" onclick="saveFleetMaintModal('${escapeHtml(veh.nom)}')">💾 Enregistrer</button>
+        </div>
+      `;
+      document.getElementById("detailModal").classList.add("open");
+    }
+
+    async function saveFleetMaintModal(vehNom) {
+      const vKey = normVehKey(vehNom);
+      const veh = vehicules.find(v => normVehKey(v.nom) === vKey);
+      if (!veh) return;
+
+      const kmInput = document.getElementById("modalLatestKm");
+      const kmRaw = (kmInput?.value || "").trim();
+      const ctrlId = kmInput?.getAttribute("data-ctrl-id") || "";
+
+      if (kmRaw !== "") {
+        const newKm = parseInt(kmRaw, 10);
+        if (isNaN(newKm) || newKm < 0) {
+          showToast("Kilométrage invalide");
+          return;
+        }
+        if (ctrlId) {
+          if (sb) {
+            try {
+              const { error } = await sb.from("controles").update({ kilometrage: newKm }).eq("id", ctrlId);
+              if (error) {
+                showToast("Erreur mise à jour km : " + error.message);
+                return;
+              }
+            } catch (e) {}
+          }
+          const localCtrl = controles.find(c => String(c.id) === String(ctrlId));
+          if (localCtrl) localCtrl.kilometrage = newKm;
+        }
+      }
+
+      const ctDate = document.getElementById("modalCtDate")?.value || "";
+      const revRaw = (document.getElementById("modalRevKm")?.value || "").trim();
+      const meterDate = veh.type === "Taxi" ? (document.getElementById("modalMeterDate")?.value || "") : "";
+
+      fleetMaintenanceByVeh[vKey] = {
+        ct_date: ctDate,
+        next_rev_km: revRaw ? Number(revRaw) : null,
+        meter_date: meterDate
+      };
+      saveMaintenanceLocal();
+      closeModal("detailModal");
+      renderAdminList();
+      renderFleetOverviewTab();
+      renderFleetList();
+      renderAlertsTab();
+      showToast(`✅ Kilométrage et dates enregistrés pour ${veh.nom}`);
+    }
+
+    // ================= FLOTTE & ENTRETIENS (GESTION) =================
     function saveMaintenanceLocal() {
       try { localStorage.setItem(FLEET_MAINT_KEY, JSON.stringify(fleetMaintenanceByVeh)); } catch (e) {}
     }
 
-    async function addVehicle() {
-      const nom = document.getElementById("newVehNom").value.trim().toUpperCase();
-      const type = document.getElementById("newVehType").value;
-      const immatriculation = document.getElementById("newVehPlate").value.trim().toUpperCase();
-      const ctDate = document.getElementById("newVehCtDate").value || "";
-      const revKm = document.getElementById("newVehRevKm").value.trim();
-      const meterDate = type === "Taxi" ? (document.getElementById("newVehMeterDate")?.value || "") : "";
+    function toggleAddVehicleForm() {
+      const box = document.getElementById("addVehicleFormBox");
+      if (box) box.classList.toggle("hidden");
+    }
 
-      if (!nom || !immatriculation) { showToast("Remplissez le nom et l'immatriculation"); return; }
-      const { error } = await sb.from("vehicules").insert([{ nom, type, immatriculation }]);
-      if (error) { showToast("Erreur : " + error.message); return; }
-
-      fleetMaintenanceByVeh[normVehKey(nom)] = {
-        ct_date: ctDate,
-        next_rev_km: revKm ? Number(revKm) : null,
-        meter_date: meterDate
-      };
-      saveMaintenanceLocal();
-
-      document.getElementById("newVehNom").value = "";
-      document.getElementById("newVehPlate").value = "";
-      document.getElementById("newVehCtDate").value = "";
-      document.getElementById("newVehRevKm").value = "";
-      if (document.getElementById("newVehMeterDate")) document.getElementById("newVehMeterDate").value = "";
-
-      await loadVehicules();
-      renderFleetList();
-      showToast(`✅ ${nom} ajouté !`);
+    function toggleTaxiMeterField(selectId, wrapId) {
+      const sel = document.getElementById(selectId);
+      const wrap = document.getElementById(wrapId);
+      if (!sel || !wrap) return;
+      wrap.classList.toggle("hidden", sel.value !== "Taxi");
     }
 
     function startEditVehicle(id) {
@@ -2783,20 +2972,31 @@
     }
 
     async function saveEditVehicle(id) {
-      const nom = document.getElementById("editVehNom").value.trim().toUpperCase();
-      const type = document.getElementById("editVehType").value;
-      const immatriculation = document.getElementById("editVehPlate").value.trim().toUpperCase();
+      const nom = (document.getElementById("editVehNom")?.value || "").trim().toUpperCase();
+      const type = document.getElementById("editVehType")?.value || "Ambulance";
+      const immatriculation = (document.getElementById("editVehPlate")?.value || "").trim().toUpperCase();
       const ctDate = document.getElementById("editVehCtDate")?.value || "";
-      const revKm = document.getElementById("editVehRevKm")?.value.trim() || "";
+      const revRaw = (document.getElementById("editVehRevKm")?.value || "").trim();
       const meterDate = type === "Taxi" ? (document.getElementById("editVehMeterDate")?.value || "") : "";
 
-      if (!nom || !immatriculation) { showToast("Remplissez le nom et l'immatriculation"); return; }
-      const { error } = await sb.from("vehicules").update({ nom, type, immatriculation }).eq("id", id);
-      if (error) { showToast("Erreur : " + error.message); return; }
+      if (!nom || !immatriculation) {
+        showToast("Remplissez le code/nom et l'immatriculation");
+        return;
+      }
+
+      if (sb) {
+        try {
+          const { error } = await sb.from("vehicules").update({ nom, type, immatriculation }).eq("id", id);
+          if (error) { showToast("Erreur : " + error.message); return; }
+        } catch (e) {}
+      } else {
+        const localV = vehicules.find(v => String(v.id) === String(id));
+        if (localV) { localV.nom = nom; localV.type = type; localV.immatriculation = immatriculation; }
+      }
 
       fleetMaintenanceByVeh[normVehKey(nom)] = {
         ct_date: ctDate,
-        next_rev_km: revKm ? Number(revKm) : null,
+        next_rev_km: revRaw ? Number(revRaw) : null,
         meter_date: meterDate
       };
       saveMaintenanceLocal();
@@ -2804,12 +3004,18 @@
       editingVehicleId = null;
       await loadVehicules();
       renderFleetList();
-      showToast(`✅ ${nom} mis à jour !`);
+      renderFleetOverviewTab();
+      renderMissingDailyPanel();
+      renderAlertsTab();
+      showToast(`✅ ${nom} (${immatriculation}) modifié !`);
     }
 
     function renderFleetList() {
+      const box = document.getElementById("fleetList");
+      if (!box) return;
       const q = (document.getElementById("fleetSearchInput")?.value || "").trim().toLowerCase();
       const fType = document.getElementById("fleetTypeFilter")?.value || "all";
+
       const filtered = vehicules
         .filter(v => {
           if (fType !== "all" && v.type !== fType) return false;
@@ -2818,113 +3024,189 @@
         })
         .sort((a, b) => naturalSortVehicleName(a.nom, b.nom));
 
-      const box = document.getElementById("fleetList");
-      if (!box) return;
+      if (!filtered.length) {
+        box.innerHTML = `<div class="empty">Aucun véhicule trouvé.</div>`;
+        return;
+      }
+
       box.innerHTML = filtered.map(v => {
         const maint = fleetMaintenanceByVeh[normVehKey(v.nom)] || {};
         if (editingVehicleId === String(v.id)) {
           return `
             <div class="fleet-row" style="flex-direction:column; align-items:stretch; gap:8px; border-color:var(--primary); background:#EFF6FF;">
-              <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
-                <input type="text" id="editVehNom" value="${escapeHtml(v.nom)}" />
-                <select id="editVehType" onchange="toggleTaxiMeterField('editVehType', 'editVehMeterWrap')">
-                  <option value="Ambulance" ${v.type === 'Ambulance' ? 'selected' : ''}>Ambulance</option>
-                  <option value="VSL" ${v.type === 'VSL' ? 'selected' : ''}>VSL</option>
-                  <option value="Taxi" ${v.type === 'Taxi' ? 'selected' : ''}>Taxi</option>
-                </select>
-                <input type="text" id="editVehPlate" value="${escapeHtml(v.immatriculation)}" />
-              </div>
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px;">
+              <div class="fleet-add-grid" style="margin-bottom:0;">
                 <div>
-                  <label style="font-size:11px; font-weight:700; color:var(--muted);">Prochain CT</label>
-                  <input type="date" id="editVehCtDate" value="${escapeHtml(maint.ct_date || '')}" />
+                  <label style="display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:4px;">Code / Nom</label>
+                  <input type="text" id="editVehNom" value="${escapeHtml(v.nom)}" />
                 </div>
                 <div>
-                  <label style="font-size:11px; font-weight:700; color:var(--muted);">Prochaine révision (km)</label>
-                  <input type="number" id="editVehRevKm" value="${escapeHtml(maint.next_rev_km || '')}" />
+                  <label style="display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:4px;">Type</label>
+                  <select id="editVehType" onchange="toggleTaxiMeterField('editVehType', 'editVehMeterWrap')">
+                    <option value="Ambulance" ${v.type === "Ambulance" ? "selected" : ""}>Ambulance</option>
+                    <option value="VSL" ${v.type === "VSL" ? "selected" : ""}>VSL</option>
+                    <option value="Taxi" ${v.type === "Taxi" ? "selected" : ""}>Taxi</option>
+                  </select>
                 </div>
-                <div id="editVehMeterWrap" class="${v.type === 'Taxi' ? '' : 'hidden'}">
-                  <label style="font-size:11px; font-weight:700; color:var(--muted);">Visite taximètre</label>
-                  <input type="date" id="editVehMeterDate" value="${escapeHtml(maint.meter_date || '')}" />
+                <div>
+                  <label style="display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:4px;">Immatriculation</label>
+                  <input type="text" id="editVehPlate" value="${escapeHtml(v.immatriculation)}" />
+                </div>
+                <div>
+                  <label style="display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:4px;">Prochain CT</label>
+                  <input type="date" id="editVehCtDate" value="${escapeHtml(maint.ct_date || "")}" />
+                </div>
+                <div>
+                  <label style="display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:4px;">Prochaine révision (km)</label>
+                  <input type="number" inputmode="numeric" id="editVehRevKm" value="${escapeHtml(maint.next_rev_km || "")}" />
+                </div>
+                <div id="editVehMeterWrap" class="${v.type === "Taxi" ? "" : "hidden"}">
+                  <label style="display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:4px;">Visite taximètre</label>
+                  <input type="date" id="editVehMeterDate" value="${escapeHtml(maint.meter_date || "")}" />
                 </div>
               </div>
               <div style="display:flex; gap:8px;">
-                <button class="btn btn-primary btn-sm" style="flex:1;" onclick="saveEditVehicle('${v.id}')">💾 Enregistrer</button>
+                <button class="btn btn-primary btn-sm" style="flex:1;" onclick="saveEditVehicle('${escapeHtml(v.id)}')">💾 Enregistrer</button>
                 <button class="btn btn-outline btn-sm" onclick="cancelEditVehicle()">Annuler</button>
               </div>
             </div>
           `;
         }
-        const metaParts = [escapeHtml(v.immatriculation)];
-        if (maint.ct_date) metaParts.push(`CT : ${escapeHtml(maint.ct_date)}`);
-        if (maint.next_rev_km) metaParts.push(`Révision : ${Number(maint.next_rev_km).toLocaleString("fr-FR")} km`);
-        if (v.type === "Taxi" && maint.meter_date) metaParts.push(`Taximètre : ${escapeHtml(maint.meter_date)}`);
 
+        const ctSt = getExpiryStatus(maint.ct_date);
+        const meterSt = v.type === "Taxi" ? getExpiryStatus(maint.meter_date) : null;
         return `
           <div class="fleet-row ${fleetRowClass(v.type)}">
             <div>
-              <strong>${escapeHtml(v.nom)}</strong> <span class="badge ${typeBadgeClass(v.type)}">${escapeHtml(v.type)}</span><br/>
-              <small style="color:var(--muted); font-weight:700;">${metaParts.join(" • ")}</small>
+              <strong>${escapeHtml(v.nom)}</strong> <span class="badge ${typeBadgeClass(v.type)}">${escapeHtml(v.type)}</span>
+              <small style="color:var(--muted); font-weight:700; margin-left:4px;">${escapeHtml(v.immatriculation)}</small>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;">
+                ${ctSt ? `<span class="badge ${ctSt.cls}">CT: ${escapeHtml(ctSt.text)}</span>` : ""}
+                ${maint.next_rev_km ? `<span class="badge b-creneau">Rév: ${Number(maint.next_rev_km).toLocaleString("fr-FR")} km</span>` : ""}
+                ${meterSt ? `<span class="badge ${meterSt.cls}">Taximètre: ${escapeHtml(meterSt.text)}</span>` : ""}
+              </div>
             </div>
             <div style="display:flex; gap:6px;">
-              <button class="btn btn-outline btn-sm" onclick="startEditVehicle('${v.id}')">✏️ Modifier</button>
-              <button class="btn btn-danger btn-sm" onclick="deleteVehicle('${v.id}', '${escapeHtml(v.nom)}')">🗑️</button>
+              <button class="btn btn-outline btn-sm" onclick="startEditVehicle('${escapeHtml(v.id)}')">✏️ Modifier</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteVehicle('${escapeHtml(v.id)}', '${escapeHtml(v.nom)}')" title="Supprimer">🗑️</button>
             </div>
           </div>
         `;
-      }).join("") || '<div class="empty">Aucun véhicule enregistré.</div>';
+      }).join("");
+    }
+
+    async function addVehicle() {
+      const nom = (document.getElementById("newVehNom")?.value || "").trim().toUpperCase();
+      const type = document.getElementById("newVehType")?.value || "Ambulance";
+      const immatriculation = (document.getElementById("newVehPlate")?.value || "").trim().toUpperCase();
+      const ctDate = document.getElementById("newVehCtDate")?.value || "";
+      const revRaw = (document.getElementById("newVehRevKm")?.value || "").trim();
+      const meterDate = type === "Taxi" ? (document.getElementById("newVehMeterDate")?.value || "") : "";
+
+      if (!nom || !immatriculation) {
+        showToast("Remplissez le code/nom (ex: A1) et l'immatriculation");
+        return;
+      }
+
+      if (sb) {
+        try {
+          const { error } = await sb.from("vehicules").insert([{ nom, type, immatriculation }]);
+          if (error) { showToast("Erreur : " + error.message); return; }
+        } catch (e) {}
+      } else {
+        vehicules.push({ id: "veh_" + Date.now(), nom, type, immatriculation });
+      }
+
+      fleetMaintenanceByVeh[normVehKey(nom)] = {
+        ct_date: ctDate,
+        next_rev_km: revRaw ? Number(revRaw) : null,
+        meter_date: meterDate
+      };
+      saveMaintenanceLocal();
+
+      ["newVehNom", "newVehPlate", "newVehCtDate", "newVehRevKm", "newVehMeterDate"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+      });
+      await loadVehicules();
+      renderFleetList();
+      renderFleetOverviewTab();
+      renderMissingDailyPanel();
+      renderAlertsTab();
+      showToast(`✅ ${nom} (${immatriculation}) ajouté !`);
     }
 
     function deleteVehicle(id, nom) {
       openConfirm(`Supprimer ${nom} de la flotte ?`, async () => {
-        await sb.from("vehicules").delete().eq("id", id);
+        if (sb) {
+          try { await sb.from("vehicules").delete().eq("id", id); } catch (e) {}
+        } else {
+          vehicules = vehicules.filter(v => String(v.id) !== String(id));
+        }
         await loadVehicules();
         renderFleetList();
+        renderFleetOverviewTab();
+        renderMissingDailyPanel();
         showToast("Véhicule supprimé");
       });
     }
 
-    // ================= LISTES & DÉTAILS =================
+    // ================= CONTRÔLES RESPONSABLE (QUOTIDIENS / MÉDICAL / O2) =================
     function renderAdminStats() {
+      const box = document.getElementById("adminStats");
+      if (!box) return;
       const today = new Date().toISOString().slice(0, 10);
       const todayCount = controles.filter(c => (c.created_at || "").startsWith(today)).length;
       const anomalies = controles.filter(c => c.anomalie).length;
-      document.getElementById("adminStats").innerHTML = `
+      const ambus = controles.filter(c => c.vehicule_type === "Ambulance").length;
+      const vsls = controles.filter(c => c.vehicule_type === "VSL").length;
+      const taxis = controles.filter(c => c.vehicule_type === "Taxi").length;
+
+      box.innerHTML = `
         <div class="stat-box"><small>Aujourd'hui</small><div class="num">${todayCount}</div></div>
-        <div class="stat-box"><small>⚠️ Anomalies</small><div class="num" style="color:${anomalies ? 'var(--danger)' : 'var(--success)'}">${anomalies}</div></div>
-        <div class="stat-box"><small>Ambulances</small><div class="num">${controles.filter(c => c.vehicule_type === "Ambulance").length}</div></div>
-        <div class="stat-box"><small>VSL</small><div class="num">${controles.filter(c => c.vehicule_type === "VSL").length}</div></div>
-        <div class="stat-box"><small>Taxis</small><div class="num">${controles.filter(c => c.vehicule_type === "Taxi").length}</div></div>
+        <div class="stat-box"><small>⚠️ Anomalies</small><div class="num" style="color:${anomalies ? "var(--danger)" : "var(--success)"}">${anomalies}</div></div>
+        <div class="stat-box"><small>Ambulances</small><div class="num">${ambus}</div></div>
+        <div class="stat-box"><small>VSL</small><div class="num">${vsls}</div></div>
+        <div class="stat-box"><small>Taxis</small><div class="num">${taxis}</div></div>
       `;
     }
 
     function renderAdminList() {
+      const box = document.getElementById("adminList");
+      if (!box) return;
       const q = (document.getElementById("searchInput")?.value || "").trim().toLowerCase();
       const f = document.getElementById("filterType")?.value || "all";
+
       const list = controles.filter(c => {
         if (f === "anomalie" && !c.anomalie) return false;
         if ((f === "Ambulance" || f === "VSL" || f === "Taxi") && c.vehicule_type !== f) return false;
-        if (q && !`${c.chauffeur} ${c.vehicule_nom} ${c.immatriculation} ${c.commentaire || ""}`.toLowerCase().includes(q)) return false;
+        if (q) {
+          const hay = `${c.chauffeur} ${c.vehicule_nom} ${c.immatriculation} ${c.commentaire || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
         return true;
       });
-      const box = document.getElementById("adminList");
-      if (!box) return;
+
       if (!list.length) {
         box.innerHTML = `<div class="empty">Aucun contrôle enregistré pour le moment.</div>`;
         return;
       }
+
       box.innerHTML = list.map(c => {
-        const dObj = new Date(c.created_at);
+        const dObj = c.created_at ? new Date(c.created_at) : new Date();
+        const dateStr = dObj.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
+        const timeStr = dObj.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+        const photoCount = Array.isArray(c.photos) ? c.photos.length : 0;
+        const creneauLbl = c.creneau === "Matin" ? "☀️ Matin" : (c.creneau === "Soir" ? "🌙 Soir" : `📅 ${escapeHtml(c.creneau || "Contrôle")}`);
         return `
-          <div class="report-card ${c.anomalie ? 'has-alert' : ''}" onclick="openDetail('${c.id}')">
+          <div class="report-card ${c.anomalie ? "has-alert" : ""}" onclick="openDetail('${escapeHtml(c.id)}')">
             <div>
               <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
-                <span class="badge ${typeBadgeClass(c.vehicule_type)}">${escapeHtml(c.vehicule_nom)}</span>
-                <span class="badge b-creneau">${escapeHtml(c.creneau || "Quotidien")}</span>
-                <span class="badge ${c.anomalie ? 'b-err' : 'b-ok'}">${c.anomalie ? '⚠️ Anomalie' : '✓ RAS'}</span>
+                <span class="badge ${typeBadgeClass(c.vehicule_type)}">${escapeHtml(c.vehicule_nom)} • ${escapeHtml(c.vehicule_type)}</span>
+                <span class="badge b-creneau">${creneauLbl} • 🕒 ${timeStr}</span>
+                <span class="badge ${c.anomalie ? "b-err" : "b-ok"}">${c.anomalie ? "⚠️ Anomalie" : "✓ RAS"}</span>
               </div>
-              <div style="font-weight:800; font-size:15px;">${escapeHtml(c.chauffeur)} <small style="color:var(--muted);">(${escapeHtml(c.immatriculation)} • ${Number(c.kilometrage).toLocaleString('fr-FR')} km)</small></div>
-              <div style="font-size:12px; color:var(--muted); margin-top:2px;">📅 ${dObj.toLocaleDateString("fr-FR")} à ${dObj.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</div>
+              <div style="font-weight:800; font-size:15px;">${escapeHtml(c.chauffeur)} <span style="font-weight:500; color:var(--muted); font-size:13px;">(${escapeHtml(c.immatriculation)} • ${Number(c.kilometrage || 0).toLocaleString("fr-FR")} km)</span></div>
+              <div style="font-size:12px; color:var(--muted); margin-top:2px;">📅 ${dateStr} à ${timeStr} • 📷 ${photoCount} photo(s) ${c.commentaire ? "• 💬 " + escapeHtml(c.commentaire).slice(0, 60) : ""}</div>
             </div>
             <span style="font-size:18px; color:var(--muted);">›</span>
           </div>
@@ -2932,82 +3214,263 @@
       }).join("");
     }
 
+    async function loadMedAdminData() {
+      if (sb) {
+        try {
+          const { data, error } = await sb
+            .from("controles_medicaux")
+            .select("*")
+            .in("vehicule_type", ["Ambulance", "VSL", "Taxi"])
+            .order("created_at", { ascending: false })
+            .limit(200);
+          if (!error && Array.isArray(data)) {
+            controlesMedicaux = data;
+          }
+        } catch (e) {}
+      }
+
+      const cleanList = controlesMedicaux.filter(m => !isTechnicalMedRow(m));
+      const alertsCount = cleanList.filter(m => checkMedAlert(m)).length;
+      const ambuCount = vehicules.filter(v => v.type === "Ambulance").length;
+      const otherCount = vehicules.filter(v => v.type !== "Ambulance").length;
+
+      const statsEl = document.getElementById("medAdminStats");
+      if (statsEl) {
+        statsEl.innerHTML = `
+          <div class="stat-box"><small>Relevés</small><div class="num">${cleanList.length}</div></div>
+          <div class="stat-box"><small>Alertes</small><div class="num" style="color:${alertsCount ? "var(--danger)" : "var(--success)"}">${alertsCount}</div></div>
+          <div class="stat-box"><small>Ambulances</small><div class="num">${ambuCount}</div></div>
+          <div class="stat-box"><small>VSL / Taxi</small><div class="num">${otherCount}</div></div>
+        `;
+      }
+
+      const recapEl = document.getElementById("medAmbulanceRecapList");
+      if (recapEl) {
+        recapEl.innerHTML = `<div class="empty">Consultez l'onglet <strong>🚨 À traiter</strong> pour les dates arrivant à échéance.</div>`;
+      }
+
+      const listEl = document.getElementById("medAdminList");
+      if (!listEl) return;
+      if (!cleanList.length) {
+        listEl.innerHTML = `<div class="empty">Aucun relevé médical enregistré.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = cleanList.map(m => {
+        const dObj = m.created_at ? new Date(m.created_at) : null;
+        const dateStr = dObj && !isNaN(dObj.getTime())
+          ? `${dObj.toLocaleDateString("fr-FR")} à ${dObj.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`
+          : "";
+        const hasAlert = checkMedAlert(m);
+        return `
+          <div class="report-card ${hasAlert ? "has-alert" : ""}" onclick="openMedDetail('${escapeHtml(m.id)}')">
+            <div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
+                <span class="badge ${typeBadgeClass(m.vehicule_type)}">${escapeHtml(m.vehicule_nom || "")} • ${escapeHtml(m.vehicule_type || "")}</span>
+                <span class="badge ${hasAlert ? "b-err" : "b-ok"}">${hasAlert ? "⚠️ Échéance proche" : "✓ Dates OK"}</span>
+                ${dateStr ? `<span class="badge b-creneau">🕒 ${escapeHtml(dateStr)}</span>` : ""}
+              </div>
+              <div style="font-weight:800; font-size:15px;">${escapeHtml(m.vehicule_nom || "")} • ${escapeHtml(m.chauffeur || "Chauffeur")}</div>
+              <div style="font-size:12px; color:var(--muted); margin-top:3px;">${escapeHtml(formatMedSummaryText(m))}</div>
+            </div>
+            <span style="font-size:18px; color:var(--muted);">›</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function loadO2AdminData() {
+      const statsEl = document.getElementById("o2AdminStats");
+      const swaps = o2Controls.filter(c => c.echange_detecte).length;
+      const low = o2Controls.filter(c => c.niveau_b1 === "1/4" || c.niveau_b2 === "1/4").length;
+      const changed = o2Controls.filter(c => c.bouteille_changee).length;
+
+      if (statsEl) {
+        statsEl.innerHTML = `
+          <div class="stat-box"><small>Contrôles O₂</small><div class="num">${o2Controls.length}</div></div>
+          <div class="stat-box"><small>🚨 Échanges</small><div class="num" style="color:${swaps ? "var(--danger)" : "var(--success)"}">${swaps}</div></div>
+          <div class="stat-box"><small>🫧 O₂ bas (1/4)</small><div class="num" style="color:${low ? "var(--danger)" : "var(--success)"}">${low}</div></div>
+          <div class="stat-box"><small>🔄 Remplacées</small><div class="num">${changed}</div></div>
+        `;
+      }
+
+      const assignBox = document.getElementById("o2AssignmentsList");
+      if (assignBox) {
+        const ambus = vehicules.filter(v => v.type === "Ambulance").sort((a, b) => naturalSortVehicleName(a.nom, b.nom));
+        assignBox.innerHTML = ambus.length ? ambus.map(v => {
+          const vKey = normVehKey(v.nom);
+          const a = getO2Assignment(vKey);
+          return `
+            <div class="fleet-row fleet-ambu">
+              <div>
+                <strong>${escapeHtml(v.nom)}</strong> <small style="color:var(--muted);">(${escapeHtml(v.immatriculation)})</small>
+                <div style="margin-top:4px; display:flex; gap:6px; flex-wrap:wrap;">
+                  <span class="badge ${o2BadgeClass(a.n1)}">B1: ${escapeHtml(a.b1 || "—")} (${escapeHtml(a.n1)})</span>
+                  <span class="badge ${o2BadgeClass(a.n2)}">B2: ${escapeHtml(a.b2 || "—")} (${escapeHtml(a.n2)})</span>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("") : `<div class="empty">Aucune ambulance enregistrée.</div>`;
+      }
+
+      const listEl = document.getElementById("o2AdminList");
+      if (!listEl) return;
+      if (!o2Controls.length) {
+        listEl.innerHTML = `<div class="empty">Aucun contrôle O₂ enregistré pour le moment.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = o2Controls.map(c => {
+        const dObj = c.created_at ? new Date(c.created_at) : new Date();
+        const dateStr = dObj.toLocaleDateString("fr-FR");
+        const timeStr = dObj.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+        const isAlert = c.echange_detecte || c.niveau_b1 === "1/4" || c.niveau_b2 === "1/4";
+        return `
+          <div class="report-card ${isAlert ? "has-alert" : ""}">
+            <div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
+                <span class="badge b-ambu">${escapeHtml(c.vehicule_nom)}</span>
+                <span class="badge ${o2BadgeClass(c.niveau_b1)}">B1: ${escapeHtml(c.code_b1 || "—")} (${escapeHtml(c.niveau_b1)})</span>
+                ${c.code_b2 ? `<span class="badge ${o2BadgeClass(c.niveau_b2)}">B2: ${escapeHtml(c.code_b2)} (${escapeHtml(c.niveau_b2)})</span>` : ""}
+                ${c.echange_detecte ? `<span class="badge b-err">🚨 ÉCHANGE DÉTECTÉ</span>` : ""}
+              </div>
+              <div style="font-weight:800; font-size:14px;">${escapeHtml(c.chauffeur)} <small style="color:var(--muted);">• ${dateStr} à ${timeStr}</small></div>
+              ${c.commentaire ? `<div style="font-size:12px; color:var(--muted); margin-top:2px;">💬 ${escapeHtml(c.commentaire)}</div>` : ""}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // ================= DÉTAIL & CORRECTION CONTRÔLE =================
     function openDetail(id) {
       const c = controles.find(x => String(x.id) === String(id));
       if (!c) return;
       const photos = Array.isArray(c.photos) ? c.photos : [];
+      const sortedVehs = [...vehicules].sort((a, b) => naturalSortVehicleName(a.nom, b.nom));
+      const currentVeh = sortedVehs.find(v =>
+        (v.nom && c.vehicule_nom && normVehKey(v.nom) === normVehKey(c.vehicule_nom)) ||
+        (v.immatriculation && c.immatriculation && v.immatriculation.replace(/\s+/g, "").toUpperCase() === c.immatriculation.replace(/\s+/g, "").toUpperCase())
+      );
+
+      const vehOptionsHtml =
+        (!currentVeh ? `<option value="" selected>${escapeHtml(c.vehicule_nom)} (${escapeHtml(c.immatriculation)})</option>` : "") +
+        sortedVehs.map(v => {
+          const isSel = currentVeh && String(v.id) === String(currentVeh.id);
+          return `<option value="${escapeHtml(v.id)}" ${isSel ? "selected" : ""}>${typeColorEmoji(v.type)} ${escapeHtml(v.nom)} (${escapeHtml(v.type)}) — ${escapeHtml(v.immatriculation)}</option>`;
+        }).join("");
+
+      const currentCreneau = c.creneau || "Matin";
+
       document.getElementById("detailTitle").textContent = `${c.vehicule_nom} (${c.immatriculation})`;
       document.getElementById("detailBody").innerHTML = `
-        <p style="margin:0 0 10px; font-size:13px; color:var(--muted);">
-          <strong>${escapeHtml(c.chauffeur)}</strong> • <strong>${Number(c.kilometrage).toLocaleString('fr-FR')} km</strong>
-        </p>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+          <p style="margin:0; font-size:13px; color:var(--muted);">
+            <strong>${escapeHtml(c.chauffeur)}</strong> • <strong>${Number(c.kilometrage).toLocaleString("fr-FR")} km</strong> • <span class="badge b-creneau">${escapeHtml(currentCreneau)}</span>
+          </p>
+          <button type="button" class="btn btn-primary btn-sm" onclick="toggleEditControleForm()">✏️ Corriger véhicule / km</button>
+        </div>
+
+        <div id="editControleFormBox" class="hidden" style="background:#EFF6FF; border:1px solid #BFDBFE; border-radius:14px; padding:12px; margin-bottom:12px;">
+          <div style="font-size:12px; font-weight:800; color:var(--dark); margin-bottom:10px;">✏️ Corriger une erreur de saisie chauffeur</div>
+          <div class="field">
+            <label>Véhicule réel</label>
+            <select id="editCtrlVeh">${vehOptionsHtml}</select>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <div class="field" style="margin-bottom:0;">
+              <label>Kilométrage réel (km)</label>
+              <input type="number" inputmode="numeric" id="editCtrlKm" value="${escapeHtml(c.kilometrage)}" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label>Créneau</label>
+              <select id="editCtrlCreneau">
+                <option value="Matin" ${currentCreneau === "Matin" ? "selected" : ""}>☀️ Matin</option>
+                <option value="Soir" ${currentCreneau === "Soir" ? "selected" : ""}>🌙 Soir</option>
+                <option value="Hebdomadaire ACM" ${currentCreneau === "Hebdomadaire ACM" ? "selected" : ""}>📅 Hebdomadaire ACM</option>
+              </select>
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; margin-top:10px;">
+            <button type="button" class="btn btn-outline btn-sm" style="flex:1;" onclick="toggleEditControleForm()">Annuler</button>
+            <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="saveControleCorrection('${escapeHtml(c.id)}')">💾 Enregistrer la correction</button>
+          </div>
+        </div>
+
         ${c.commentaire ? `<div style="background:#F8FAFC; padding:10px; border-radius:10px; border:1px solid var(--border); margin-bottom:10px; font-size:13px;"><strong>Commentaire :</strong> ${escapeHtml(c.commentaire)}</div>` : ""}
         <div class="detail-photos">
           ${photos.map(p => `<div><img src="${escapeHtml(p.url)}" alt="${escapeHtml(p.label)}" onclick="openLightbox('${escapeHtml(p.url)}')" /></div>`).join("")}
         </div>
         <div style="display:flex; gap:8px; margin-top:16px;">
           <button class="btn btn-outline" style="flex:1;" onclick="window.print()">🖨️ Imprimer</button>
-          <button class="btn btn-danger" onclick="deleteControle('${c.id}')">🗑️ Supprimer</button>
+          <button class="btn btn-danger" onclick="deleteControle('${escapeHtml(c.id)}')">🗑️ Supprimer</button>
         </div>
       `;
       document.getElementById("detailModal").classList.add("open");
     }
 
+    function toggleEditControleForm() {
+      const box = document.getElementById("editControleFormBox");
+      if (box) box.classList.toggle("hidden");
+    }
+
+    async function saveControleCorrection(id) {
+      const c = controles.find(x => String(x.id) === String(id));
+      if (!c) return;
+
+      const vehId = document.getElementById("editCtrlVeh")?.value || "";
+      const newKm = parseInt((document.getElementById("editCtrlKm")?.value || "").trim(), 10);
+      const newCreneau = document.getElementById("editCtrlCreneau")?.value || c.creneau || "Matin";
+
+      if (isNaN(newKm) || newKm < 0) {
+        showToast("Saisissez un kilométrage valide");
+        return;
+      }
+
+      const selectedVeh = vehicules.find(v => String(v.id) === String(vehId));
+      const updates = {
+        kilometrage: newKm,
+        creneau: newCreneau,
+        vehicule_nom: selectedVeh ? selectedVeh.nom : c.vehicule_nom,
+        vehicule_type: selectedVeh ? selectedVeh.type : c.vehicule_type,
+        immatriculation: selectedVeh ? selectedVeh.immatriculation : c.immatriculation
+      };
+
+      if (sb) {
+        try {
+          const { error } = await sb.from("controles").update(updates).eq("id", id);
+          if (error) {
+            showToast("Erreur lors de la correction : " + error.message);
+            return;
+          }
+        } catch (e) {}
+      }
+
+      Object.assign(c, updates);
+      renderAdminStats();
+      renderAdminList();
+      renderMissingDailyPanel();
+      renderFleetOverviewTab();
+      renderAlertsTab();
+      openDetail(id);
+      showToast(`✅ Corrigé : ${updates.vehicule_nom} — ${newKm.toLocaleString("fr-FR")} km`);
+    }
+
     function deleteControle(id) {
       openConfirm("Supprimer définitivement cette fiche ?", async () => {
-        await sb.from("controles").delete().eq("id", id);
+        if (sb) {
+          try { await sb.from("controles").delete().eq("id", id); } catch (e) {}
+        }
+        controles = controles.filter(c => String(c.id) !== String(id));
         closeModal("detailModal");
-        await loadAdminData();
+        renderAdminStats();
+        renderAdminList();
+        renderMissingDailyPanel();
+        renderFleetOverviewTab();
+        renderAlertsTab();
         showToast("Fiche supprimée");
       });
-    }
-
-    function loadMedAdminData() {
-      const realMedList = controlesMedicaux.filter(m => !isTechnicalMedRow(m));
-      document.getElementById("medAdminStats").innerHTML = `
-        <div class="stat-box"><small>Relevés</small><div class="num">${realMedList.length}</div></div>
-        <div class="stat-box"><small>Alertes</small><div class="num">${realMedList.filter(m => m.alerte).length}</div></div>
-        <div class="stat-box"><small>Ambulances</small><div class="num">${vehicules.filter(v => v.type === "Ambulance").length}</div></div>
-        <div class="stat-box"><small>VSL / Taxi</small><div class="num">${vehicules.filter(v => v.type !== "Ambulance").length}</div></div>
-      `;
-      document.getElementById("medAmbulanceRecapList").innerHTML = `<div class="empty">Consultez l'onglet <strong>🚨 À traiter</strong> pour les dates arrivant à échéance.</div>`;
-      document.getElementById("medAdminList").innerHTML = realMedList.length
-        ? realMedList.map(m => {
-            const dObj = m.created_at ? new Date(m.created_at) : null;
-            const dateStr = dObj && !isNaN(dObj.getTime())
-              ? `${dObj.toLocaleDateString("fr-FR")} à ${dObj.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`
-              : "";
-            const summary = formatMedSummaryText(m);
-            return `
-              <div class="report-card ${m.alerte ? "has-alert" : ""}" onclick="openMedDetail('${escapeHtml(m.id)}')">
-                <div style="flex:1; min-width:0;">
-                  <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:4px;">
-                    <span class="badge ${typeBadgeClass(m.vehicule_type)}">${escapeHtml(m.vehicule_nom || "")}</span>
-                    ${m.vehicule_type ? `<span class="badge b-creneau">${escapeHtml(m.vehicule_type)}</span>` : ""}
-                    <span class="badge ${m.alerte ? "b-err" : "b-ok"}">${m.alerte ? "⚠️ Alerte" : "✓ Relevé"}</span>
-                    ${dateStr ? `<small style="color:var(--muted); font-weight:700;">🕒 ${escapeHtml(dateStr)}</small>` : ""}
-                  </div>
-                  <div style="font-weight:800; font-size:14px;">${escapeHtml(m.vehicule_nom || "")} • ${escapeHtml(m.chauffeur || "Chauffeur")}</div>
-                  <div style="font-size:12px; color:var(--text); margin-top:4px; line-height:1.4;">${escapeHtml(summary)}</div>
-                </div>
-                <span style="font-size:18px; color:var(--muted);">›</span>
-              </div>
-            `;
-          }).join("")
-        : `<div class="empty">Aucun relevé matériel médical.</div>`;
-    }
-
-    function loadO2AdminData() {
-      document.getElementById("o2AdminStats").innerHTML = `
-        <div class="stat-box"><small>Contrôles O₂</small><div class="num">${o2Controls.length}</div></div>
-        <div class="stat-box"><small>1/4</small><div class="num">${o2Controls.filter(o => o.niveau_b1 === "1/4" || o.niveau_b2 === "1/4").length}</div></div>
-        <div class="stat-box"><small>Échanges</small><div class="num">${o2Controls.filter(o => o.echange_detecte).length}</div></div>
-        <div class="stat-box"><small>Ambulances</small><div class="num">${vehicules.filter(v => v.type === "Ambulance").length}</div></div>
-      `;
-      document.getElementById("o2AssignmentsList").innerHTML = `<div class="empty">Codes-barres saisis et mémorisés automatiquement lors du scan photo côté chauffeur.</div>`;
-      document.getElementById("o2AdminList").innerHTML = o2Controls.length
-        ? o2Controls.map(o => `<div class="report-card"><div><strong>${escapeHtml(o.vehicule_nom)}</strong> • B1: ${escapeHtml(o.code_b1)} (${escapeHtml(o.niveau_b1)})</div></div>`).join("")
-        : `<div class="empty">Aucun contrôle O₂ enregistré.</div>`;
     }
 
     // ================= UTILITAIRES =================
@@ -3045,12 +3508,16 @@
       document.getElementById("lightboxImg").src = src;
       document.getElementById("lightbox").classList.add("open");
     }
-    function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove("open");
+    }
     function escapeHtml(str) {
-      return String(str || "").replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+      return String(str || "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
     }
     function showToast(msg) {
       const t = document.getElementById("toast");
+      if (!t) return;
       t.textContent = msg;
       t.classList.add("show");
       setTimeout(() => t.classList.remove("show"), 2600);
