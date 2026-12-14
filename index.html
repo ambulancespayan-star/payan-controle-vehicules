@@ -678,7 +678,11 @@
 
     <!-- ================= MODE RESPONSABLE ================= -->
     <section id="viewAdmin" class="hidden">
-      <div class="subtabs subtabs-6">
+      <div id="adminMedicalRoleBanner" class="hidden" style="background:var(--surface); border:1px solid #D6EEFA; border-left:5px solid var(--cyan); border-radius:14px; padding:10px 14px; margin-bottom:14px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+        <div style="font-size:13px; font-weight:800; color:var(--dark);">🏥 Espace Matériel Médical &amp; O₂ <span class="badge b-ambu" style="margin-left:4px;">Accès dédié</span></div>
+        <button type="button" class="btn btn-outline btn-sm" onclick="lockAdmin()">🔒 Verrouiller</button>
+      </div>
+      <div class="subtabs subtabs-6" id="adminMainSubtabs">
         <button type="button" class="subtab-btn active" id="tabAdmAlerts" onclick="switchAdminTab('alerts')">🚨 À traiter <span id="alertsTabBadge" class="badge b-err" style="display:none;">0</span></button>
         <button type="button" class="subtab-btn" id="tabAdmControls" onclick="switchAdminTab('controls')">📋 Contrôles</button>
         <button type="button" class="subtab-btn" id="tabAdmMissing" onclick="switchAdminTab('missing')">⏳ Manquants <span id="missingTabBadge" class="badge b-err" style="display:none;">0</span></button>
@@ -1022,6 +1026,7 @@
     const SUPABASE_URL = "https://kxuiktmqenyibysxdlrp.supabase.co";
     const SUPABASE_KEY = "sb_publishable_IIysygRZRa9pIxSmFjPcIg_5XZMg6Hn";
     const CODE_PIN_RESPONSABLE = "1215";
+    const CODE_PIN_MEDICAL = "1991";
 
     let sb = null;
     try {
@@ -1131,6 +1136,7 @@
     let officeVehicles = [];
 
     let adminUnlocked = false;
+    let adminRole = null;
     let editingVehicleId = null;
     let editingDriverNom = null;
     let capturedPhotos = {};
@@ -1590,7 +1596,7 @@
     }
 
     function requestAdmin() {
-      if (adminUnlocked) {
+      if (adminUnlocked && adminRole) {
         switchMode("admin");
       } else {
         document.getElementById("pinInput").value = "";
@@ -1600,12 +1606,36 @@
     }
 
     function verifyPin() {
-      if (document.getElementById("pinInput").value.trim() === CODE_PIN_RESPONSABLE) {
+      const pin = document.getElementById("pinInput").value.trim();
+      if (pin === CODE_PIN_RESPONSABLE) {
         adminUnlocked = true;
+        adminRole = "full";
+        closeModal("pinModal");
+        switchMode("admin");
+      } else if (pin === CODE_PIN_MEDICAL) {
+        adminUnlocked = true;
+        adminRole = "medical";
         closeModal("pinModal");
         switchMode("admin");
       } else {
         showToast("Code PIN incorrect");
+      }
+    }
+
+    function lockAdmin() {
+      adminUnlocked = false;
+      adminRole = null;
+      switchMode("driver");
+      showToast("🔒 Espace verrouillé");
+    }
+
+    function applyAdminRoleUI() {
+      const isMedicalOnly = adminRole === "medical";
+      document.getElementById("adminMainSubtabs")?.classList.toggle("hidden", isMedicalOnly);
+      document.getElementById("adminMedicalRoleBanner")?.classList.toggle("hidden", !isMedicalOnly);
+      document.getElementById("ctrlSubDaily")?.classList.toggle("hidden", isMedicalOnly);
+      if (isMedicalOnly) {
+        document.getElementById("adminDailySubPane")?.classList.add("hidden");
       }
     }
 
@@ -1615,12 +1645,19 @@
       document.getElementById("btnViewDriver").classList.toggle("active", mode === "driver");
       document.getElementById("btnViewAdmin").classList.toggle("active", mode === "admin");
       if (mode === "admin") {
-        switchAdminTab("alerts");
+        applyAdminRoleUI();
+        if (adminRole === "medical") {
+          switchAdminTab("controls");
+          switchAdminControlsSub("medical");
+        } else {
+          switchAdminTab("alerts");
+        }
         loadAdminData();
       }
     }
 
     function switchAdminTab(tab) {
+      if (adminRole === "medical" && tab !== "controls") tab = "controls";
       document.getElementById("adminAlertsPane").classList.toggle("hidden", tab !== "alerts");
       document.getElementById("adminControlsPane").classList.toggle("hidden", tab !== "controls");
       document.getElementById("adminMissingPane").classList.toggle("hidden", tab !== "missing");
@@ -1648,6 +1685,7 @@
     }
 
     function switchAdminControlsSub(sub) {
+      if (adminRole === "medical" && sub === "daily") sub = "medical";
       document.getElementById("adminDailySubPane").classList.toggle("hidden", sub !== "daily");
       document.getElementById("adminMedSubPane").classList.toggle("hidden", sub !== "medical");
       document.getElementById("adminO2SubPane").classList.toggle("hidden", sub !== "o2");
