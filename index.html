@@ -221,10 +221,11 @@
     }
     .subtabs-3 { grid-template-columns: repeat(3, 1fr); }
     .subtabs-5 { grid-template-columns: repeat(5, 1fr); }
-    @media (max-width: 680px) {
+    .subtabs-6 { grid-template-columns: repeat(6, 1fr); }
+    @media (max-width: 780px) {
       .subtabs-3 .subtab-btn { padding: 9px 6px; font-size: 12px; }
-      .subtabs-5 { grid-template-columns: repeat(3, 1fr); gap: 6px; }
-      .subtabs-5 .subtab-btn { padding: 8px 6px; font-size: 12px; }
+      .subtabs-5, .subtabs-6 { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+      .subtabs-5 .subtab-btn, .subtabs-6 .subtab-btn { padding: 8px 6px; font-size: 12px; }
     }
     .subtab-btn {
       border: 2px solid transparent; background: transparent;
@@ -677,11 +678,12 @@
 
     <!-- ================= MODE RESPONSABLE ================= -->
     <section id="viewAdmin" class="hidden">
-      <div class="subtabs subtabs-5">
+      <div class="subtabs subtabs-6">
         <button type="button" class="subtab-btn active" id="tabAdmAlerts" onclick="switchAdminTab('alerts')">🚨 À traiter <span id="alertsTabBadge" class="badge b-err" style="display:none;">0</span></button>
         <button type="button" class="subtab-btn" id="tabAdmControls" onclick="switchAdminTab('controls')">📋 Contrôles</button>
         <button type="button" class="subtab-btn" id="tabAdmMissing" onclick="switchAdminTab('missing')">⏳ Manquants <span id="missingTabBadge" class="badge b-err" style="display:none;">0</span></button>
         <button type="button" class="subtab-btn" id="tabAdmFleet" onclick="switchAdminTab('fleet')">🚑 Flotte</button>
+        <button type="button" class="subtab-btn" id="tabAdmOffice" onclick="switchAdminTab('office')">🚗 Bureau</button>
         <button type="button" class="subtab-btn" id="tabAdmManage" onclick="switchAdminTab('manage')">⚙️ Gestion</button>
       </div>
 
@@ -799,6 +801,62 @@
             </div>
           </div>
           <div id="fleetOverviewSections"></div>
+        </div>
+      </div>
+
+      <!-- 4B. VÉHICULES BUREAU (UNIQUEMENT VISIBLE RESPONSABLE) -->
+      <div id="adminOfficePane" class="hidden">
+        <div id="officeUrgentBanner" class="hidden"></div>
+        <div class="card">
+          <div class="card-title">
+            <span>🚗 Véhicules Bureau / Perso (<span id="officeVehCountBadge">0</span>)</span>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary btn-sm" onclick="toggleCollapse('addOfficeVehFormWrap')">➕ Ajouter un véhicule</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="loadAdminData()">🔄 Actualiser</button>
+            </div>
+          </div>
+          <p style="margin:0 0 12px; font-size:12px; color:var(--muted);">
+            🔒 Espace privé Responsable : ces véhicules n'apparaissent pas côté chauffeurs ni dans l'onglet Manquants.
+          </p>
+
+          <div id="addOfficeVehFormWrap" class="hidden" style="background:#FEFCE8; border:1px solid #FDE047; border-radius:12px; padding:12px; margin-bottom:14px;">
+            <div class="fleet-add-grid">
+              <div>
+                <label style="display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:4px;">Nom / Modèle *</label>
+                <input type="text" id="newOfficeNom" placeholder="Ex: Peugeot 3008, Clio..." />
+              </div>
+              <div>
+                <label style="display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:4px;">Conducteur / Bureau</label>
+                <input type="text" id="newOfficeOwner" placeholder="Ex: Alex, Mathilde, Bureau..." />
+              </div>
+              <div>
+                <label style="display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:4px;">Immatriculation *</label>
+                <input type="text" id="newOfficePlate" placeholder="Ex: AB-123-CD" />
+              </div>
+              <div>
+                <label style="display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:4px;">Kilométrage actuel</label>
+                <input type="number" inputmode="numeric" id="newOfficeKm" placeholder="Ex: 84500" />
+              </div>
+              <div>
+                <label style="display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:4px;">Prochain Contrôle Technique</label>
+                <input type="date" id="newOfficeCtDate" />
+              </div>
+              <div>
+                <label style="display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:4px;">Prochaine révision (km)</label>
+                <input type="number" inputmode="numeric" id="newOfficeRevKm" placeholder="Ex: 95000" />
+              </div>
+            </div>
+            <div class="field" style="margin-bottom:10px;">
+              <label>Notes / Entretien / Assurance (optionnel)</label>
+              <input type="text" id="newOfficeNotes" placeholder="Ex: Pneus hiver changés, vidange faite..." />
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" style="width:100%;" onclick="addOfficeVehicle()">💾 Enregistrer ce véhicule bureau</button>
+          </div>
+
+          <div class="toolbar" style="margin-bottom:10px;">
+            <input type="text" id="officeVehSearch" placeholder="Rechercher modèle, conducteur, plaque..." oninput="renderOfficeVehiclesTab()" />
+          </div>
+          <div id="officeVehiclesList"></div>
         </div>
       </div>
 
@@ -979,8 +1037,9 @@
     const O2_CONTROLS_KEY = "payan_o2_controls_v1";
     const MED_EXPIRIES_KEY = "payan_med_expiries_v1";
     const RESOLVED_ALERTS_KEY = "payan_resolved_alerts_v1";
+    const OFFICE_VEHICLES_KEY = "payan_office_vehicles_v1";
 
-    const TECHNICAL_MED_TYPES = ["O2_MEMO", "O2_CTRL", "DRIVERS_ROSTER", "FLEET_MAINT", "RESOLVED_ALERTS"];
+    const TECHNICAL_MED_TYPES = ["O2_MEMO", "O2_CTRL", "DRIVERS_ROSTER", "FLEET_MAINT", "RESOLVED_ALERTS", "OFFICE_VEHICLES"];
     const ROLE_ORDER = { Ambulancier: 1, Auxiliaire: 2, Taxi: 3, Bureau: 4 };
 
     // Liste officielle pré-remplie (sans codes alarme), classée par catégorie + ordre alphabétique
@@ -1069,6 +1128,7 @@
     let o2Controls = [];
     let medExpiriesByVeh = {};
     let resolvedAlertIds = [];
+    let officeVehicles = [];
 
     let adminUnlocked = false;
     let editingVehicleId = null;
@@ -1095,7 +1155,7 @@
     function isTechnicalPayloadString(str) {
       const s = String(str || "").trim();
       if (!s.startsWith("{")) return false;
-      return /"kind"\s*:\s*"(o2_assign|o2_ctrl|drivers_roster|fleet_maint|resolved_alerts)"/i.test(s);
+      return /"kind"\s*:\s*"(o2_assign|o2_ctrl|drivers_roster|fleet_maint|resolved_alerts|office_vehicles)"/i.test(s);
     }
 
     function naturalSortVehicleName(a, b) {
@@ -1261,6 +1321,8 @@
         if (savedMedExp) medExpiriesByVeh = JSON.parse(savedMedExp) || {};
         const savedRes = localStorage.getItem(RESOLVED_ALERTS_KEY);
         if (savedRes) resolvedAlertIds = JSON.parse(savedRes) || [];
+        const savedOffice = localStorage.getItem(OFFICE_VEHICLES_KEY);
+        if (savedOffice) officeVehicles = JSON.parse(savedOffice) || [];
       } catch (e) {}
 
       renderDriverSelects();
@@ -1278,6 +1340,7 @@
       setInterval(updateLiveClock, 15000);
 
       await hydrateResolvedAlertsFromSupabase();
+      await hydrateOfficeVehiclesFromSupabase();
       await loadVehicules();
     }
 
@@ -1562,17 +1625,20 @@
       document.getElementById("adminControlsPane").classList.toggle("hidden", tab !== "controls");
       document.getElementById("adminMissingPane").classList.toggle("hidden", tab !== "missing");
       document.getElementById("adminFleetPane").classList.toggle("hidden", tab !== "fleet");
+      document.getElementById("adminOfficePane").classList.toggle("hidden", tab !== "office");
       document.getElementById("adminManagePane").classList.toggle("hidden", tab !== "manage");
 
       document.getElementById("tabAdmAlerts").classList.toggle("active", tab === "alerts");
       document.getElementById("tabAdmControls").classList.toggle("active", tab === "controls");
       document.getElementById("tabAdmMissing").classList.toggle("active", tab === "missing");
       document.getElementById("tabAdmFleet").classList.toggle("active", tab === "fleet");
+      document.getElementById("tabAdmOffice").classList.toggle("active", tab === "office");
       document.getElementById("tabAdmManage").classList.toggle("active", tab === "manage");
 
       if (tab === "alerts") renderAlertsTab();
       if (tab === "missing") renderMissingDailyPanel();
       if (tab === "fleet") renderFleetOverviewTab();
+      if (tab === "office") renderOfficeVehiclesTab();
       if (tab === "manage") {
         editingVehicleId = null;
         editingDriverNom = null;
@@ -2496,6 +2562,7 @@
         } catch (e) {}
       }
       await hydrateResolvedAlertsFromSupabase();
+      await hydrateOfficeVehiclesFromSupabase();
       await hydrateO2FromSupabase();
 
       renderAdminStats();
@@ -2508,6 +2575,7 @@
       renderO2AdminStats();
       renderO2AdminList();
       renderFleetOverviewTab();
+      renderOfficeVehiclesTab();
       renderFleetList();
       renderAdminDriversList();
       renderAlertsTab();
@@ -2638,6 +2706,30 @@
         }
       });
 
+      // Échéances Véhicules Bureau (CT <= 30j & Révision <= 1500 km)
+      officeVehicles.forEach(ov => {
+        if (ov.ct_date) {
+          const d = getDaysUntilDate(ov.ct_date);
+          if (d !== null && d <= 30) {
+            dateItems.push({
+              isOffice: true, officeId: ov.id, vehNom: `🚗 ${ov.nom}`, vehType: "Bureau",
+              label: "Contrôle Technique (Bureau)", detail: new Date(ov.ct_date + "T00:00:00").toLocaleDateString("fr-FR"),
+              days: d, urgent: d <= 7
+            });
+          }
+        }
+        if (ov.next_rev_km && ov.km != null && ov.km !== "") {
+          const diff = Number(ov.next_rev_km) - Number(ov.km);
+          if (diff <= 1500) {
+            dateItems.push({
+              isOffice: true, officeId: ov.id, vehNom: `🚗 ${ov.nom}`, vehType: "Bureau",
+              label: "Révision (Bureau)", detail: diff <= 0 ? `Dépassée (${Math.abs(diff)} km)` : `Dans ${diff.toLocaleString("fr-FR")} km`,
+              days: diff <= 0 ? -1 : 15, urgent: diff <= 0
+            });
+          }
+        }
+      });
+
       const total = commentItems.length + dateItems.length;
       const badge = document.getElementById("alertsTabBadge");
       if (badge) {
@@ -2677,15 +2769,19 @@
         html += `<div class="card"><div class="card-title"><span>📅 Dates & entretiens arrivant à échéance (${dateItems.length})</span></div>`;
         html += dateItems.map(it => {
           const delayLbl = it.days < 0 ? `Dépassé (${Math.abs(it.days)}j)` : (it.days === 0 ? "Aujourd'hui" : `Dans ${it.days}j`);
+          const rowCls = it.isOffice ? "fleet-bureau" : fleetRowClass(it.vehType);
+          const editAction = it.isOffice
+            ? `openOfficeVehEditModal('${escapeHtml(it.officeId)}')`
+            : `openFleetMaintModal('${escapeHtml(it.vehNom)}')`;
           return `
-            <div class="fleet-row ${fleetRowClass(it.vehType)}">
+            <div class="fleet-row ${rowCls}">
               <div>
                 <strong>${escapeHtml(it.vehNom)}</strong> — ${escapeHtml(it.label)}
                 <small style="color:var(--muted); margin-left:4px;">(${escapeHtml(it.detail)})</small>
               </div>
               <div style="display:flex; align-items:center; gap:6px;">
                 <span class="badge ${it.urgent ? "b-err" : "b-warn"}">${escapeHtml(delayLbl)}</span>
-                <button type="button" class="btn btn-outline btn-sm" onclick="openFleetMaintModal('${escapeHtml(it.vehNom)}')">✏️ Dates</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="${editAction}">✏️ Dates</button>
               </div>
             </div>
           `;
@@ -3530,6 +3626,286 @@
           </div>
         `;
       }).join("");
+    }
+
+    // ================= 4B. VÉHICULES BUREAU (UNIQUEMENT RESPONSABLE) =================
+    function saveOfficeVehiclesLocal() {
+      try { localStorage.setItem(OFFICE_VEHICLES_KEY, JSON.stringify(officeVehicles)); } catch (e) {}
+    }
+
+    async function hydrateOfficeVehiclesFromSupabase() {
+      if (!sb) return;
+      try {
+        const { data, error } = await sb
+          .from("controles_medicaux")
+          .select("commentaire, created_at")
+          .eq("vehicule_type", "OFFICE_VEHICLES")
+          .order("created_at", { ascending: false })
+          .limit(1);
+        if (!error && data && data.length && data[0].commentaire) {
+          const parsed = JSON.parse(data[0].commentaire);
+          if (parsed && Array.isArray(parsed.list)) {
+            officeVehicles = parsed.list;
+            saveOfficeVehiclesLocal();
+          }
+        }
+      } catch (e) {}
+    }
+
+    async function syncOfficeVehiclesToSupabase() {
+      if (!sb) return;
+      try {
+        await sb.from("controles_medicaux").insert([{
+          chauffeur: "Responsable",
+          vehicule_nom: "OFFICE_VEHICLES",
+          vehicule_type: "OFFICE_VEHICLES",
+          immatriculation: "",
+          o2_bouteille_1: "—",
+          o2_bouteille_2: "—",
+          o2_peremption_1: null,
+          o2_peremption_2: null,
+          peremptions: [],
+          commentaire: JSON.stringify({ kind: "office_vehicles", list: officeVehicles }),
+          alerte: false
+        }]);
+      } catch (e) {}
+    }
+
+    async function addOfficeVehicle() {
+      const nom = (document.getElementById("newOfficeNom")?.value || "").trim();
+      const owner = (document.getElementById("newOfficeOwner")?.value || "").trim();
+      const immatriculation = (document.getElementById("newOfficePlate")?.value || "").trim().toUpperCase();
+      const kmRaw = (document.getElementById("newOfficeKm")?.value || "").trim();
+      const ct_date = document.getElementById("newOfficeCtDate")?.value || "";
+      const revRaw = (document.getElementById("newOfficeRevKm")?.value || "").trim();
+      const notes = (document.getElementById("newOfficeNotes")?.value || "").trim();
+
+      if (!nom || !immatriculation) {
+        showToast("Renseignez le nom/modèle et l'immatriculation");
+        return;
+      }
+
+      officeVehicles.push({
+        id: "off_" + Date.now(),
+        nom,
+        owner,
+        immatriculation,
+        km: kmRaw !== "" ? parseInt(kmRaw, 10) : null,
+        km_date: kmRaw !== "" ? new Date().toISOString() : null,
+        ct_date,
+        next_rev_km: revRaw !== "" ? parseInt(revRaw, 10) : null,
+        notes
+      });
+
+      saveOfficeVehiclesLocal();
+      await syncOfficeVehiclesToSupabase();
+
+      ["newOfficeNom", "newOfficeOwner", "newOfficePlate", "newOfficeKm", "newOfficeCtDate", "newOfficeRevKm", "newOfficeNotes"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+      });
+      document.getElementById("addOfficeVehFormWrap")?.classList.add("hidden");
+
+      renderOfficeVehiclesTab();
+      renderAlertsTab();
+      showToast(`✅ Véhicule bureau "${nom}" ajouté !`);
+    }
+
+    function renderOfficeUrgentBanner() {
+      const banner = document.getElementById("officeUrgentBanner");
+      if (!banner) return;
+      const urgentItems = [];
+      officeVehicles.forEach(ov => {
+        if (ov.ct_date) {
+          const days = getDaysUntilDate(ov.ct_date);
+          if (days !== null && days <= 7) {
+            urgentItems.push({ id: ov.id, nom: ov.nom, owner: ov.owner, dateStr: ov.ct_date, days });
+          }
+        }
+      });
+      if (!urgentItems.length) {
+        banner.className = "hidden";
+        banner.innerHTML = "";
+        return;
+      }
+      urgentItems.sort((a, b) => a.days - b.days);
+      banner.className = "fleet-urgent-banner";
+      banner.innerHTML = `
+        <div class="fleet-urgent-title">
+          <span>🚨 URGENT — Contrôle Technique Véhicules Bureau (≤ 7 jours)</span>
+          <span class="badge b-err">${urgentItems.length} urgence${urgentItems.length > 1 ? "s" : ""}</span>
+        </div>
+        ${urgentItems.map(it => {
+          const delayTxt = it.days < 0 ? `Dépassé de ${Math.abs(it.days)}j` : (it.days === 0 ? "Aujourd'hui !" : `Dans ${it.days}j`);
+          const frDate = new Date(it.dateStr + "T00:00:00").toLocaleDateString("fr-FR");
+          return `
+            <div class="fleet-urgent-row">
+              <div><span class="badge b-bureau">🚗 ${escapeHtml(it.nom)}</span>${it.owner ? ` <small style="color:var(--muted);">(${escapeHtml(it.owner)})</small>` : ""} <strong style="color:#991B1B; margin-left:4px;">Contrôle Technique</strong> <span style="color:var(--muted); font-size:12px;">(${frDate})</span></div>
+              <div style="display:flex; align-items:center; gap:6px;">
+                <span class="badge b-err">${delayTxt}</span>
+                <button type="button" class="btn btn-outline btn-sm" onclick="openOfficeVehEditModal('${escapeHtml(it.id)}')">✏️ Modifier</button>
+              </div>
+            </div>
+          `;
+        }).join("")}
+      `;
+    }
+
+    function renderOfficeVehiclesTab() {
+      renderOfficeUrgentBanner();
+      const badge = document.getElementById("officeVehCountBadge");
+      if (badge) badge.textContent = String(officeVehicles.length);
+
+      const box = document.getElementById("officeVehiclesList");
+      if (!box) return;
+      const q = (document.getElementById("officeVehSearch")?.value || "").trim().toLowerCase();
+      const list = [...officeVehicles]
+        .sort((a, b) => naturalSortVehicleName(a.nom, b.nom))
+        .filter(ov => !q || `${ov.nom} ${ov.owner || ""} ${ov.immatriculation} ${ov.notes || ""}`.toLowerCase().includes(q));
+
+      if (!list.length) {
+        box.innerHTML = `<div class="empty">Aucun véhicule bureau enregistré. Cliquez sur <strong>➕ Ajouter un véhicule</strong> ci-dessus.</div>`;
+        return;
+      }
+
+      box.innerHTML = `
+        <div class="missing-table-wrap">
+          <table class="missing-table">
+            <thead>
+              <tr>
+                <th>Véhicule & Conducteur</th>
+                <th>Kilométrage</th>
+                <th>Contrôle Technique</th>
+                <th>Révision</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${list.map(ov => {
+                const ctSt = getExpiryStatus(ov.ct_date);
+                let revHtml = `<span class="badge b-creneau">—</span>`;
+                if (ov.next_rev_km) {
+                  if (ov.km != null) {
+                    const diff = Number(ov.next_rev_km) - Number(ov.km);
+                    const revCls = diff <= 0 ? "b-err" : (diff <= 1500 ? "b-warn" : "b-ok");
+                    revHtml = `<span class="badge ${revCls}">${Number(ov.next_rev_km).toLocaleString("fr-FR")} km</span>`;
+                  } else {
+                    revHtml = `<span class="badge b-creneau">${Number(ov.next_rev_km).toLocaleString("fr-FR")} km</span>`;
+                  }
+                }
+                return `
+                  <tr>
+                    <td>
+                      <strong>🚗 ${escapeHtml(ov.nom)}</strong> ${ov.owner ? `<span class="badge b-bureau">${escapeHtml(ov.owner)}</span>` : ""}<br/>
+                      <small style="color:var(--muted); font-weight:700;">${escapeHtml(ov.immatriculation)}</small>
+                      ${ov.notes ? `<div style="font-size:11.5px; color:var(--muted); margin-top:2px;">📝 ${escapeHtml(ov.notes)}</div>` : ""}
+                    </td>
+                    <td>${ov.km != null ? `<strong>${Number(ov.km).toLocaleString("fr-FR")} km</strong>${ov.km_date ? `<br/><small style="color:var(--muted);">${new Date(ov.km_date).toLocaleDateString("fr-FR")}</small>` : ""}` : `<span style="color:var(--muted);">—</span>`}</td>
+                    <td>${ctSt ? `<span class="badge ${ctSt.cls}">${ctSt.text}</span>` : `<span class="badge b-creneau">Non renseigné</span>`}</td>
+                    <td>${revHtml}</td>
+                    <td>
+                      <div style="display:flex; gap:6px;">
+                        <button type="button" class="btn btn-outline btn-sm" onclick="openOfficeVehEditModal('${escapeHtml(ov.id)}')">✏️</button>
+                        <button type="button" class="btn btn-danger btn-sm" onclick="deleteOfficeVehicle('${escapeHtml(ov.id)}', '${escapeHtml(ov.nom)}')">🗑️</button>
+                      </div>
+                    </td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function openOfficeVehEditModal(id) {
+      const ov = officeVehicles.find(x => String(x.id) === String(id));
+      if (!ov) return;
+      document.getElementById("detailTitle").textContent = `🚗 ${ov.nom} (${ov.immatriculation})`;
+      document.getElementById("detailBody").innerHTML = `
+        <div class="field">
+          <label>Nom / Modèle *</label>
+          <input type="text" id="editOffNom" value="${escapeHtml(ov.nom)}" />
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
+          <div>
+            <label style="display:block; font-size:12px; font-weight:700; color:var(--muted); margin-bottom:5px;">Conducteur / Bureau</label>
+            <input type="text" id="editOffOwner" value="${escapeHtml(ov.owner || "")}" />
+          </div>
+          <div>
+            <label style="display:block; font-size:12px; font-weight:700; color:var(--muted); margin-bottom:5px;">Immatriculation *</label>
+            <input type="text" id="editOffPlate" value="${escapeHtml(ov.immatriculation)}" />
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
+          <div>
+            <label style="display:block; font-size:12px; font-weight:700; color:var(--muted); margin-bottom:5px;">Kilométrage actuel</label>
+            <input type="number" inputmode="numeric" id="editOffKm" value="${ov.km != null ? escapeHtml(ov.km) : ""}" />
+          </div>
+          <div>
+            <label style="display:block; font-size:12px; font-weight:700; color:var(--muted); margin-bottom:5px;">Prochaine révision (km)</label>
+            <input type="number" inputmode="numeric" id="editOffRevKm" value="${ov.next_rev_km != null ? escapeHtml(ov.next_rev_km) : ""}" />
+          </div>
+        </div>
+        <div class="field">
+          <label>Date du prochain Contrôle Technique</label>
+          <input type="date" id="editOffCtDate" value="${escapeHtml(ov.ct_date || "")}" />
+        </div>
+        <div class="field">
+          <label>Notes / Entretien / Assurance</label>
+          <textarea id="editOffNotes" placeholder="Remarques libres...">${escapeHtml(ov.notes || "")}</textarea>
+        </div>
+        <button type="button" class="btn btn-primary" style="width:100%;" onclick="saveOfficeVehEditModal('${escapeHtml(ov.id)}')">💾 Enregistrer</button>
+      `;
+      document.getElementById("detailModal").classList.add("open");
+    }
+
+    async function saveOfficeVehEditModal(id) {
+      const ov = officeVehicles.find(x => String(x.id) === String(id));
+      if (!ov) return;
+      const nom = (document.getElementById("editOffNom")?.value || "").trim();
+      const owner = (document.getElementById("editOffOwner")?.value || "").trim();
+      const immatriculation = (document.getElementById("editOffPlate")?.value || "").trim().toUpperCase();
+      const kmRaw = (document.getElementById("editOffKm")?.value || "").trim();
+      const revRaw = (document.getElementById("editOffRevKm")?.value || "").trim();
+      const ct_date = document.getElementById("editOffCtDate")?.value || "";
+      const notes = (document.getElementById("editOffNotes")?.value || "").trim();
+
+      if (!nom || !immatriculation) {
+        showToast("Nom et immatriculation obligatoires");
+        return;
+      }
+
+      ov.nom = nom;
+      ov.owner = owner;
+      ov.immatriculation = immatriculation;
+      if (kmRaw !== "") {
+        ov.km = parseInt(kmRaw, 10);
+        ov.km_date = new Date().toISOString();
+      } else {
+        ov.km = null;
+      }
+      ov.next_rev_km = revRaw !== "" ? parseInt(revRaw, 10) : null;
+      ov.ct_date = ct_date;
+      ov.notes = notes;
+
+      saveOfficeVehiclesLocal();
+      await syncOfficeVehiclesToSupabase();
+      closeModal("detailModal");
+      renderOfficeVehiclesTab();
+      renderAlertsTab();
+      showToast(`✅ ${nom} mis à jour !`);
+    }
+
+    function deleteOfficeVehicle(id, nom) {
+      openConfirm(`Supprimer le véhicule bureau "${nom}" ?`, async () => {
+        officeVehicles = officeVehicles.filter(x => String(x.id) !== String(id));
+        saveOfficeVehiclesLocal();
+        await syncOfficeVehiclesToSupabase();
+        renderOfficeVehiclesTab();
+        renderAlertsTab();
+        showToast(`Véhicule "${nom}" supprimé`);
+      });
     }
 
     init();
