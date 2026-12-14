@@ -325,6 +325,22 @@
       padding: 8px 10px; margin-top: 6px; font-size: 13px;
     }
 
+    /* Suivi Kilométrique */
+    .km-stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+    @media (max-width: 640px) { .km-stats-grid { grid-template-columns: repeat(2, 1fr); } }
+    .km-bar-track {
+      width: 100%; min-width: 84px; height: 8px; background: #E2E8F0;
+      border-radius: 999px; overflow: hidden; margin-top: 4px;
+    }
+    .km-bar-fill {
+      height: 100%; border-radius: 999px;
+      background: linear-gradient(90deg, var(--primary) 0%, var(--cyan) 100%);
+      transition: width 0.25s ease;
+    }
+    .km-bar-fill.fill-ambu { background: linear-gradient(90deg, #1D4ED8 0%, #38BDF8 100%); }
+    .km-bar-fill.fill-vsl { background: linear-gradient(90deg, #15803D 0%, #4ADE80 100%); }
+    .km-bar-fill.fill-taxi { background: linear-gradient(90deg, #B91C1C 0%, #F87171 100%); }
+
     /* Panneau Manquants & Tableaux */
     .missing-card {
       background: var(--surface);
@@ -841,22 +857,85 @@
 
       <!-- 4. FLOTTE (AMBULANCES / VSL / TAXIS : KM, CT, TAXIMÈTRE & BANDEAU URGENT) -->
       <div id="adminFleetPane" class="hidden">
-        <div id="fleetUrgentBanner" class="hidden"></div>
-        <div class="card">
-          <div class="card-title">
-            <span>🚑 État de la Flotte — Kilométrage, CT & Taximètre</span>
-            <button type="button" class="btn btn-outline btn-sm" onclick="loadAdminData()">🔄 Actualiser</button>
-          </div>
-          <div class="toolbar" style="margin-bottom:10px;">
-            <input type="text" id="fleetOverviewSearch" placeholder="Rechercher A1, V1, T12 ou immatriculation..." oninput="renderFleetOverviewTab()" />
-            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button type="button" class="mini-chip active" id="fleetOvAll" onclick="setFleetOverviewType('all')">Tous</button>
-              <button type="button" class="mini-chip" id="fleetOvAmbu" onclick="setFleetOverviewType('Ambulance')">🔵 Ambulances</button>
-              <button type="button" class="mini-chip" id="fleetOvVsl" onclick="setFleetOverviewType('VSL')">🟢 VSL</button>
-              <button type="button" class="mini-chip" id="fleetOvTaxi" onclick="setFleetOverviewType('Taxi')">🔴 Taxis</button>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px;">
+          <button type="button" class="mini-chip active" id="fleetSubStatus" onclick="switchFleetSubTab('status')">🔧 État, CT &amp; Taximètre</button>
+          <button type="button" class="mini-chip" id="fleetSubKm" onclick="switchFleetSubTab('km')">📈 Suivi Kilométrique</button>
+        </div>
+
+        <!-- 4A. ÉTAT, CT & TAXIMÈTRE -->
+        <div id="fleetStatusSubPane">
+          <div id="fleetUrgentBanner" class="hidden"></div>
+          <div class="card">
+            <div class="card-title">
+              <span>🚑 État de la Flotte — Kilométrage, CT & Taximètre</span>
+              <button type="button" class="btn btn-outline btn-sm" onclick="loadAdminData()">🔄 Actualiser</button>
             </div>
+            <div class="toolbar" style="margin-bottom:10px;">
+              <input type="text" id="fleetOverviewSearch" placeholder="Rechercher A1, V1, T12 ou immatriculation..." oninput="renderFleetOverviewTab()" />
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="mini-chip active" id="fleetOvAll" onclick="setFleetOverviewType('all')">Tous</button>
+                <button type="button" class="mini-chip" id="fleetOvAmbu" onclick="setFleetOverviewType('Ambulance')">🔵 Ambulances</button>
+                <button type="button" class="mini-chip" id="fleetOvVsl" onclick="setFleetOverviewType('VSL')">🟢 VSL</button>
+                <button type="button" class="mini-chip" id="fleetOvTaxi" onclick="setFleetOverviewType('Taxi')">🔴 Taxis</button>
+              </div>
+            </div>
+            <div id="fleetOverviewSections"></div>
           </div>
-          <div id="fleetOverviewSections"></div>
+        </div>
+
+        <!-- 4B. SUIVI KILOMÉTRIQUE -->
+        <div id="fleetKmSubPane" class="hidden">
+          <div class="card">
+            <div class="card-title">
+              <span>📈 Suivi Kilométrique par Véhicule</span>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-success btn-sm" onclick="exportKmCsv()">📥 Exporter Excel (CSV)</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="loadAdminData()">🔄 Actualiser</button>
+              </div>
+            </div>
+
+            <!-- Filtre de période en 1 clic -->
+            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; align-items:center;">
+              <span style="font-size:11.5px; font-weight:800; color:var(--muted);">📅 Période :</span>
+              <button type="button" class="mini-chip" id="kmPer7d" onclick="setKmPeriodPreset('7d')">7 derniers jours</button>
+              <button type="button" class="mini-chip active" id="kmPerThisMonth" onclick="setKmPeriodPreset('this_month')">Ce mois-ci</button>
+              <button type="button" class="mini-chip" id="kmPerLastMonth" onclick="setKmPeriodPreset('last_month')">Mois dernier</button>
+              <button type="button" class="mini-chip" id="kmPerThisYear" onclick="setKmPeriodPreset('this_year')">Cette année</button>
+              <button type="button" class="mini-chip" id="kmPerCustom" onclick="setKmPeriodPreset('custom')">Personnalisée</button>
+            </div>
+
+            <div id="kmCustomDatesWrap" class="hidden" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; background:#F8FAFC; border:1px solid var(--border); border-radius:12px; padding:10px; margin-bottom:12px;">
+              <div style="flex:1; min-width:140px;">
+                <label style="display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:4px;">Du</label>
+                <input type="date" id="kmDateStart" onchange="onKmCustomDateChange()" />
+              </div>
+              <div style="flex:1; min-width:140px;">
+                <label style="display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:4px;">Au</label>
+                <input type="date" id="kmDateEnd" onchange="onKmCustomDateChange()" />
+              </div>
+            </div>
+
+            <!-- 4 compteurs globaux -->
+            <div class="km-stats-grid" id="kmStatsGrid"></div>
+
+            <!-- Recherche, Filtre catégorie & Tri -->
+            <div class="toolbar" style="margin-bottom:12px;">
+              <input type="text" id="kmSearchInput" placeholder="Rechercher A1, V1, T12 ou immatriculation..." oninput="renderKmTrackingTab()" />
+              <select id="kmTypeFilter" style="width:auto;" onchange="renderKmTrackingTab()">
+                <option value="all">Tous types</option>
+                <option value="Ambulance">🔵 Ambulances</option>
+                <option value="VSL">🟢 VSL</option>
+                <option value="Taxi">🔴 Taxis</option>
+                <option value="suspect">⚠️ Erreurs à vérifier</option>
+              </select>
+              <select id="kmSortSelect" style="width:auto;" onchange="onKmSortChange(this.value)">
+                <option value="category">Tri : Par catégorie</option>
+                <option value="distance_desc">Tri : Plus gros rouleurs</option>
+              </select>
+            </div>
+
+            <div id="kmTrackingTableWrap"></div>
+          </div>
         </div>
       </div>
 
@@ -1208,6 +1287,12 @@
     let missingTypeFilter = "all";
     let missingDayOffset = 0;
     let fleetOverviewTypeFilter = "all";
+    let fleetSubTab = "status";
+    let kmPeriodPreset = "this_month";
+    let kmCustomStart = "";
+    let kmCustomEnd = "";
+    let kmSortMode = "category";
+    let lastKmComputedRows = [];
     let confirmCallback = null;
 
     // ================= UTILITAIRES DE TRI & FILTRAGE =================
@@ -1745,7 +1830,10 @@
 
       if (tab === "alerts") renderAlertsTab();
       if (tab === "missing") renderMissingDailyPanel();
-      if (tab === "fleet") renderFleetOverviewTab();
+      if (tab === "fleet") {
+        renderFleetOverviewTab();
+        if (fleetSubTab === "km") renderKmTrackingTab();
+      }
       if (tab === "office") renderOfficeVehiclesTab();
       if (tab === "manage") {
         editingVehicleId = null;
@@ -2684,6 +2772,7 @@
       renderO2AdminStats();
       renderO2AdminList();
       renderFleetOverviewTab();
+      renderKmTrackingTab();
       renderOfficeVehiclesTab();
       renderFleetList();
       renderAdminDriversList();
@@ -3050,6 +3139,7 @@
       renderAdminList();
       renderMissingDailyPanel();
       renderFleetOverviewTab();
+      renderKmTrackingTab();
       renderAlertsTab();
       showToast(`✅ Correction enregistrée (${veh.nom} • ${newKm.toLocaleString("fr-FR")} km)`);
     }
@@ -3450,6 +3540,359 @@
       document.getElementById("fleetOvVsl")?.classList.toggle("active", t === "VSL");
       document.getElementById("fleetOvTaxi")?.classList.toggle("active", t === "Taxi");
       renderFleetOverviewTab();
+    }
+
+    function switchFleetSubTab(sub) {
+      fleetSubTab = sub;
+      document.getElementById("fleetStatusSubPane")?.classList.toggle("hidden", sub !== "status");
+      document.getElementById("fleetKmSubPane")?.classList.toggle("hidden", sub !== "km");
+      document.getElementById("fleetSubStatus")?.classList.toggle("active", sub === "status");
+      document.getElementById("fleetSubKm")?.classList.toggle("active", sub === "km");
+      if (sub === "km") renderKmTrackingTab();
+    }
+
+    function setKmPeriodPreset(preset) {
+      kmPeriodPreset = preset;
+      const map = {
+        "7d": "kmPer7d",
+        "this_month": "kmPerThisMonth",
+        "last_month": "kmPerLastMonth",
+        "this_year": "kmPerThisYear",
+        "custom": "kmPerCustom"
+      };
+      Object.entries(map).forEach(([k, id]) => {
+        document.getElementById(id)?.classList.toggle("active", k === preset);
+      });
+      const customWrap = document.getElementById("kmCustomDatesWrap");
+      if (customWrap) customWrap.classList.toggle("hidden", preset !== "custom");
+      if (preset === "custom") {
+        const now = new Date();
+        const pad = n => String(n).padStart(2, "0");
+        const toIso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        if (!kmCustomStart) {
+          const dStart = new Date(now.getFullYear(), now.getMonth(), 1);
+          kmCustomStart = toIso(dStart);
+          const elS = document.getElementById("kmDateStart");
+          if (elS) elS.value = kmCustomStart;
+        }
+        if (!kmCustomEnd) {
+          kmCustomEnd = toIso(now);
+          const elE = document.getElementById("kmDateEnd");
+          if (elE) elE.value = kmCustomEnd;
+        }
+      }
+      renderKmTrackingTab();
+    }
+
+    function onKmCustomDateChange() {
+      kmCustomStart = document.getElementById("kmDateStart")?.value || "";
+      kmCustomEnd = document.getElementById("kmDateEnd")?.value || "";
+      renderKmTrackingTab();
+    }
+
+    function onKmSortChange(val) {
+      kmSortMode = val || "category";
+      renderKmTrackingTab();
+    }
+
+    function getKmPeriodRange() {
+      const now = new Date();
+      let start = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+      let end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+      let label = "Ce mois-ci";
+
+      if (kmPeriodPreset === "7d") {
+        start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6, 0, 0, 0, 0);
+        label = "7 derniers jours";
+      } else if (kmPeriodPreset === "last_month") {
+        start = new Date(now.getFullYear(), now.getMonth() - 1, 1, 0, 0, 0, 0);
+        end = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
+        label = "Mois dernier";
+      } else if (kmPeriodPreset === "this_year") {
+        start = new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0);
+        label = `Année ${now.getFullYear()}`;
+      } else if (kmPeriodPreset === "custom") {
+        if (kmCustomStart) start = new Date(kmCustomStart + "T00:00:00");
+        if (kmCustomEnd) end = new Date(kmCustomEnd + "T23:59:59.999");
+        if (start > end) { const tmp = start; start = end; end = tmp; }
+        label = `Du ${start.toLocaleDateString("fr-FR")} au ${end.toLocaleDateString("fr-FR")}`;
+      }
+
+      const periodDays = Math.max(1, Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)));
+      return { start, end, startMs: start.getTime(), endMs: end.getTime(), periodDays, label };
+    }
+
+    function computeKmTrackingData() {
+      const range = getKmPeriodRange();
+
+      const rows = vehicules.map(v => {
+        const vNomKey = normVehKey(v.nom);
+        const vPlateKey = String(v.immatriculation || "").replace(/\s+/g, "").toUpperCase();
+
+        const allVehCtrls = controles
+          .filter(c => {
+            if (!c || !c.created_at || c.kilometrage == null) return false;
+            const km = Number(c.kilometrage);
+            if (isNaN(km) || km <= 0) return false;
+            return normVehKey(c.vehicule_nom) === vNomKey ||
+              (vPlateKey && c.immatriculation && String(c.immatriculation).replace(/\s+/g, "").toUpperCase() === vPlateKey);
+          })
+          .map(c => ({ ...c, _km: Number(c.kilometrage), _ms: new Date(c.created_at).getTime() }))
+          .filter(c => !isNaN(c._ms))
+          .sort((a, b) => a._ms - b._ms);
+
+        const inPeriod = allVehCtrls.filter(c => c._ms >= range.startMs && c._ms <= range.endMs);
+        const beforePeriod = allVehCtrls.filter(c => c._ms < range.startMs);
+        const prevBaseline = beforePeriod.length ? beforePeriod[beforePeriod.length - 1] : null;
+
+        let startCtrl = null;
+        let endCtrl = null;
+        let usedBaseline = false;
+
+        if (inPeriod.length >= 2) {
+          startCtrl = inPeriod[0];
+          endCtrl = inPeriod[inPeriod.length - 1];
+        } else if (inPeriod.length === 1) {
+          endCtrl = inPeriod[0];
+          if (prevBaseline) {
+            startCtrl = prevBaseline;
+            usedBaseline = true;
+          } else {
+            startCtrl = inPeriod[0];
+          }
+        }
+
+        // Détection d'erreurs de saisie (baisse de km, saut anormal > 2000 km/jour ou km aberrant > 1 500 000)
+        let suspectCtrl = null;
+        let suspectReason = "";
+        const seqToCheck = usedBaseline ? [prevBaseline, ...inPeriod] : inPeriod;
+
+        for (let i = 0; i < seqToCheck.length; i++) {
+          const cur = seqToCheck[i];
+          if (cur._km > 1500000) {
+            suspectCtrl = cur;
+            suspectReason = `Valeur aberrante (${cur._km.toLocaleString("fr-FR")} km)`;
+            break;
+          }
+          if (i > 0) {
+            const prev = seqToCheck[i - 1];
+            const diff = cur._km - prev._km;
+            const daysGap = Math.max(1, (cur._ms - prev._ms) / (1000 * 60 * 60 * 24));
+            if (diff < 0) {
+              suspectCtrl = cur;
+              suspectReason = `Km en baisse (${prev._km.toLocaleString("fr-FR")} → ${cur._km.toLocaleString("fr-FR")})`;
+              break;
+            }
+            if (diff / daysGap > 2000 || diff > 15000) {
+              suspectCtrl = cur;
+              suspectReason = `Saut anormal (+${diff.toLocaleString("fr-FR")} km)`;
+              break;
+            }
+          }
+        }
+
+        let distance = 0;
+        let avgPerDay = 0;
+        if (startCtrl && endCtrl) {
+          const rawDiff = endCtrl._km - startCtrl._km;
+          distance = rawDiff > 0 ? rawDiff : 0;
+          const spanDays = Math.max(1, Math.round((endCtrl._ms - startCtrl._ms) / (1000 * 60 * 60 * 24)));
+          avgPerDay = distance > 0 ? Math.round(distance / spanDays) : 0;
+        }
+
+        return {
+          vehicule: v,
+          startKm: startCtrl ? startCtrl._km : null,
+          startDate: startCtrl ? startCtrl.created_at : null,
+          endKm: endCtrl ? endCtrl._km : null,
+          endDate: endCtrl ? endCtrl.created_at : null,
+          distance,
+          avgPerDay,
+          countInPeriod: inPeriod.length,
+          usedBaseline,
+          suspectCtrl,
+          suspectReason
+        };
+      });
+
+      return { range, rows };
+    }
+
+    function renderKmTrackingTab() {
+      const statsBox = document.getElementById("kmStatsGrid");
+      const tableBox = document.getElementById("kmTrackingTableWrap");
+      if (!statsBox || !tableBox) return;
+
+      const { range, rows } = computeKmTrackingData();
+      lastKmComputedRows = rows;
+
+      // Totaux globaux (hors valeurs manifestement aberrantes > 1 500 000 km)
+      const safeDist = r => (r.suspectCtrl && r.distance > 15000) ? 0 : r.distance;
+      const totalAll = rows.reduce((acc, r) => acc + safeDist(r), 0);
+      const totalAmbu = rows.filter(r => r.vehicule.type === "Ambulance").reduce((acc, r) => acc + safeDist(r), 0);
+      const totalVsl = rows.filter(r => r.vehicule.type === "VSL").reduce((acc, r) => acc + safeDist(r), 0);
+      const totalTaxi = rows.filter(r => r.vehicule.type === "Taxi").reduce((acc, r) => acc + safeDist(r), 0);
+      const suspectCount = rows.filter(r => Boolean(r.suspectCtrl)).length;
+
+      statsBox.innerHTML = `
+        <div class="stat-box" style="border-top-color:var(--dark);">
+          <small>Total Flotte (${escapeHtml(range.label)})</small>
+          <div class="num" style="font-size:20px;">${totalAll.toLocaleString("fr-FR")} <span style="font-size:12px; font-weight:700; color:var(--muted);">km</span></div>
+        </div>
+        <div class="stat-box" style="border-top-color:#2563EB;">
+          <small>🔵 Total Ambulances</small>
+          <div class="num" style="font-size:20px; color:#1D4ED8;">${totalAmbu.toLocaleString("fr-FR")} <span style="font-size:12px; font-weight:700; color:var(--muted);">km</span></div>
+        </div>
+        <div class="stat-box" style="border-top-color:#16A34A;">
+          <small>🟢 Total VSL</small>
+          <div class="num" style="font-size:20px; color:#15803D;">${totalVsl.toLocaleString("fr-FR")} <span style="font-size:12px; font-weight:700; color:var(--muted);">km</span></div>
+        </div>
+        <div class="stat-box" style="border-top-color:#DC2626;">
+          <small>🔴 Total Taxis</small>
+          <div class="num" style="font-size:20px; color:#B91C1C;">${totalTaxi.toLocaleString("fr-FR")} <span style="font-size:12px; font-weight:700; color:var(--muted);">km</span></div>
+        </div>
+      `;
+
+      const q = (document.getElementById("kmSearchInput")?.value || "").trim().toLowerCase();
+      const fType = document.getElementById("kmTypeFilter")?.value || "all";
+
+      let filtered = rows.filter(r => {
+        if (fType === "suspect" && !r.suspectCtrl) return false;
+        if ((fType === "Ambulance" || fType === "VSL" || fType === "Taxi") && r.vehicule.type !== fType) return false;
+        if (q && !`${r.vehicule.nom} ${r.vehicule.immatriculation} ${r.vehicule.type}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const typeRank = { Ambulance: 1, VSL: 2, Taxi: 3 };
+      if (kmSortMode === "distance_desc") {
+        filtered.sort((a, b) => b.distance - a.distance || naturalSortVehicleName(a.vehicule.nom, b.vehicule.nom));
+      } else {
+        filtered.sort((a, b) => {
+          const ta = typeRank[a.vehicule.type] || 9;
+          const tb = typeRank[b.vehicule.type] || 9;
+          if (ta !== tb) return ta - tb;
+          return naturalSortVehicleName(a.vehicule.nom, b.vehicule.nom);
+        });
+      }
+
+      const maxDist = Math.max(1, ...filtered.map(r => safeDist(r)));
+
+      const alertNotice = suspectCount > 0
+        ? `<div style="background:var(--warn-soft); border:1px solid #FCD34D; color:#92400E; border-radius:10px; padding:8px 12px; margin-bottom:10px; font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+            <span>⚠️ ${suspectCount} véhicule${suspectCount > 1 ? "s ont" : " a"} une saisie kilométrique suspecte à vérifier.</span>
+            <button type="button" class="mini-chip" onclick="document.getElementById('kmTypeFilter').value='suspect'; renderKmTrackingTab();">Voir uniquement</button>
+          </div>`
+        : "";
+
+      if (!filtered.length) {
+        tableBox.innerHTML = alertNotice + `<div class="empty">Aucun véhicule trouvé sur ce filtre.</div>`;
+        return;
+      }
+
+      tableBox.innerHTML = alertNotice + `
+        <div class="missing-table-wrap">
+          <table class="missing-table">
+            <thead>
+              <tr>
+                <th>Véhicule</th>
+                <th>Km début → Km fin</th>
+                <th>Distance parcourue</th>
+                <th>Moyenne / jour</th>
+                <th>Statut</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filtered.map(r => {
+                const v = r.vehicule;
+                const pct = Math.min(100, Math.round((safeDist(r) / maxDist) * 100));
+                const fillCls = v.type === "Ambulance" ? "fill-ambu" : (v.type === "Taxi" ? "fill-taxi" : "fill-vsl");
+                const startStr = r.startKm != null ? r.startKm.toLocaleString("fr-FR") : "—";
+                const endStr = r.endKm != null ? r.endKm.toLocaleString("fr-FR") : "—";
+                const datesSub = (r.startDate && r.endDate)
+                  ? `${new Date(r.startDate).toLocaleDateString("fr-FR")} → ${new Date(r.endDate).toLocaleDateString("fr-FR")}`
+                  : "Aucun relevé sur la période";
+
+                let statusHtml = "";
+                if (r.suspectCtrl) {
+                  statusHtml = `
+                    <button type="button" class="btn btn-danger btn-sm" style="padding:5px 8px; font-size:11px;" title="${escapeHtml(r.suspectReason)}" onclick="openDetail('${escapeHtml(r.suspectCtrl.id)}')">
+                      ⚠️ Vérifier
+                    </button>
+                    <div style="font-size:10.5px; color:var(--danger); margin-top:2px;">${escapeHtml(r.suspectReason)}</div>
+                  `;
+                } else if (r.countInPeriod === 0) {
+                  statusHtml = `<span class="badge b-creneau">0 relevé</span>`;
+                } else {
+                  statusHtml = `<span class="badge b-ok">✓ ${r.countInPeriod} relevé${r.countInPeriod > 1 ? "s" : ""}</span>`;
+                }
+
+                return `
+                  <tr>
+                    <td>
+                      <strong>${escapeHtml(v.nom)}</strong> <span class="badge ${typeBadgeClass(v.type)}">${escapeHtml(v.type)}</span><br/>
+                      <small style="color:var(--muted);">${escapeHtml(v.immatriculation)}</small>
+                    </td>
+                    <td>
+                      <div style="font-weight:700;">${startStr} → ${endStr} <small style="color:var(--muted);">km</small></div>
+                      <small style="color:var(--muted); font-size:11px;">${escapeHtml(datesSub)}</small>
+                    </td>
+                    <td>
+                      <div style="font-weight:900; font-size:14px; color:var(--dark);">${r.startKm != null ? `+${r.distance.toLocaleString("fr-FR")} km` : "—"}</div>
+                      <div class="km-bar-track"><div class="km-bar-fill ${fillCls}" style="width:${r.distance > 0 ? Math.max(4, pct) : 0}%;"></div></div>
+                    </td>
+                    <td>
+                      ${r.distance > 0 ? `<strong>${r.avgPerDay.toLocaleString("fr-FR")}</strong> <small style="color:var(--muted);">km/j</small>` : `<span style="color:var(--muted);">—</span>`}
+                    </td>
+                    <td>${statusHtml}</td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function exportKmCsv() {
+      const { range, rows } = computeKmTrackingData();
+      if (!rows.length) { showToast("Aucune donnée à exporter"); return; }
+
+      const headers = [
+        "Véhicule", "Type", "Immatriculation",
+        "Km début", "Date début", "Km fin", "Date fin",
+        "Distance parcourue (km)", "Moyenne (km/jour)", "Relevés période", "Statut"
+      ];
+
+      const csvEscape = val => `"${String(val ?? "").replace(/"/g, '""')}"`;
+      const lines = [headers.map(csvEscape).join(";")];
+
+      rows.forEach(r => {
+        lines.push([
+          r.vehicule.nom,
+          r.vehicule.type,
+          r.vehicule.immatriculation,
+          r.startKm != null ? r.startKm : "",
+          r.startDate ? new Date(r.startDate).toLocaleDateString("fr-FR") : "",
+          r.endKm != null ? r.endKm : "",
+          r.endDate ? new Date(r.endDate).toLocaleDateString("fr-FR") : "",
+          r.startKm != null ? r.distance : 0,
+          r.avgPerDay,
+          r.countInPeriod,
+          r.suspectCtrl ? `A vérifier (${r.suspectReason})` : "OK"
+        ].map(csvEscape).join(";"));
+      });
+
+      const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      const dateStamp = new Date().toISOString().slice(0, 10);
+      a.download = `suivi-kilometrique-payan-acm_${dateStamp}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`📥 Export Excel (${range.label}) téléchargé !`);
     }
 
     function renderFleetUrgentBanner() {
