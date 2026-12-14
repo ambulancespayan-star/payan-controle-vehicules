@@ -2553,7 +2553,7 @@
     async function loadAdminData() {
       if (sb) {
         try {
-          const { data: d1 } = await sb.from("controles").select("*").order("created_at", { ascending: false }).limit(200);
+          const { data: d1 } = await sb.from("controles").select("*").order("created_at", { ascending: false }).limit(1000);
           if (Array.isArray(d1)) controles = d1;
         } catch (e) {}
         try {
@@ -3194,18 +3194,35 @@
       return d.getFullYear() === refDate.getFullYear() && d.getMonth() === refDate.getMonth() && d.getDate() === refDate.getDate();
     }
 
-    function hasWeeklyControlInLast7Days(v, allControles, refEndDate) {
+    function getLatestTaxiControl(v, allControles, refEndDate) {
       const endOfDay = new Date(refEndDate);
       endOfDay.setHours(23, 59, 59, 999);
       const endMs = endOfDay.getTime();
-      const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
-      return allControles.some(c => {
-        const matches = normVehKey(c.vehicule_nom) === normVehKey(v.nom) ||
-          (c.immatriculation && v.immatriculation && c.immatriculation.replace(/\s+/g, "").toUpperCase() === v.immatriculation.replace(/\s+/g, "").toUpperCase());
-        if (!matches || !c.created_at) return false;
+      const vNomKey = normVehKey(v.nom);
+      const vPlateKey = String(v.immatriculation || "").replace(/\s+/g, "").toUpperCase();
+
+      let latest = null;
+      let latestMs = -1;
+      for (const c of allControles) {
+        if (!c || !c.created_at) continue;
+        const matches = normVehKey(c.vehicule_nom) === vNomKey ||
+          (vPlateKey && c.immatriculation && String(c.immatriculation).replace(/\s+/g, "").toUpperCase() === vPlateKey);
+        if (!matches) continue;
         const cMs = new Date(c.created_at).getTime();
-        return cMs <= endMs && (endMs - cMs) <= sevenDaysMs;
-      });
+        if (isNaN(cMs) || cMs > endMs) continue;
+        if (cMs > latestMs) {
+          latestMs = cMs;
+          latest = c;
+        }
+      }
+
+      if (!latest) return { ctrl: null, daysAgo: null, weeklyOk: false };
+      const refMidnight = new Date(refEndDate);
+      refMidnight.setHours(0, 0, 0, 0);
+      const ctrlMidnight = new Date(latest.created_at);
+      ctrlMidnight.setHours(0, 0, 0, 0);
+      const daysAgo = Math.max(0, Math.round((refMidnight.getTime() - ctrlMidnight.getTime()) / (1000 * 60 * 60 * 24)));
+      return { ctrl: latest, daysAgo, weeklyOk: daysAgo <= 7 };
     }
 
     function renderMissingDailyPanel() {
@@ -3215,7 +3232,7 @@
 
       const todayCtrls = controles.filter(c => isSameLocalDay(c.created_at, now));
       const totalIncompleteToday = vehicules.filter(v => {
-        if (isTaxiAcmVehicle(v)) return !hasWeeklyControlInLast7Days(v, controles, now);
+        if (isTaxiAcmVehicle(v)) return !getLatestTaxiControl(v, controles, now).weeklyOk;
         const vc = todayCtrls.filter(c => normVehKey(c.vehicule_nom) === normVehKey(v.nom));
         return !(vc.some(c => (c.creneau || "").toLowerCase() === "matin") && vc.some(c => (c.creneau || "").toLowerCase() === "soir"));
       }).length;
@@ -3233,8 +3250,8 @@
 
       const rows = vehicules.map(v => {
         if (isTaxiAcmVehicle(v)) {
-          const weeklyOk = hasWeeklyControlInLast7Days(v, controles, refDate);
-          return { vehicule: v, isAcm: true, weeklyOk, allDone: weeklyOk };
+          const info = getLatestTaxiControl(v, controles, refDate);
+          return { vehicule: v, isAcm: true, lastCtrl: info.ctrl, daysAgo: info.daysAgo, weeklyOk: info.weeklyOk, allDone: info.weeklyOk };
         }
         const vc = dayControles.filter(c => normVehKey(c.vehicule_nom) === normVehKey(v.nom));
         const matinCtrl = vc.find(c => (c.creneau || "").toLowerCase() === "matin");
@@ -3244,7 +3261,9 @@
 
       const typeScoped = rows.filter(r => missingTypeFilter === "all" || r.vehicule.type === missingTypeFilter);
       const incompleteCount = typeScoped.filter(r => !r.allDone).length;
-      const displayed = missingScopeFilter === "all" ? typeScoped : typeScoped.filter(r => !r.allDone);
+      const displayed = missingScopeFilter === "all"
+        ? typeScoped
+        : typeScoped.filter(r => !r.allDone || r.isAcm);
 
       const dayChipsHtml = Array.from({ length: 8 }, (_, offset) => {
         const d = new Date(now);
@@ -3277,7 +3296,18 @@
             <tbody>
               ${displayed.length ? displayed.map(r => {
                 if (r.isAcm) {
-                  return `<tr class="${r.allDone ? 'row-all-done' : ''}"><td><strong>${escapeHtml(r.vehicule.nom)}</strong> <small style="color:var(--muted);">(${escapeHtml(r.vehicule.immatriculation)})</small></td><td><span class="badge b-taxi">Taxi ACM</span></td><td colspan="2">${r.weeklyOk ? '<span class="pill-ok">✓ Hebdo à jour (7j)</span>' : '<span class="pill-missing">✕ Contrôle hebdo manquant</span>'}</td></tr>`;
+                  let taxiCell = "";
+                  if (r.lastCtrl) {
+                    const lastDateStr = new Date(r.lastCtrl.created_at).toLocaleDateString("fr-FR");
+                    const delayInfo = r.daysAgo === 0 ? "aujourd'hui" : `il y a ${r.daysAgo}j`;
+                    const drvInfo = r.lastCtrl.chauffeur ? ` <small style="color:var(--muted); margin-left:4px;">(${escapeHtml(r.lastCtrl.chauffeur)})</small>` : "";
+                    taxiCell = r.weeklyOk
+                      ? `<span class="pill-ok">✓ Fait le ${lastDateStr} (${delayInfo})</span>${drvInfo}`
+                      : `<span class="pill-missing">✕ Dernier : ${lastDateStr} (+${r.daysAgo}j — dépassé &gt; 7j)</span>${drvInfo}`;
+                  } else {
+                    taxiCell = `<span class="pill-missing">✕ Aucun contrôle (&gt; 7j)</span>`;
+                  }
+                  return `<tr class="${r.allDone ? 'row-all-done' : ''}"><td><strong>${escapeHtml(r.vehicule.nom)}</strong> <small style="color:var(--muted);">(${escapeHtml(r.vehicule.immatriculation)})</small></td><td><span class="badge b-taxi">Taxi ACM</span></td><td colspan="2">${taxiCell}</td></tr>`;
                 }
                 const mCell = r.matinCtrl ? '<span class="pill-ok">✓ Fait</span>' : '<span class="pill-missing">✕ Manquant</span>';
                 const sCell = r.soirCtrl ? '<span class="pill-ok">✓ Fait</span>' : (!isAfternoon ? '<span class="pill-pending">⏳ À venir</span>' : '<span class="pill-missing">✕ Manquant</span>');
