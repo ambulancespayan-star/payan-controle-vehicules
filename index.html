@@ -471,6 +471,7 @@
     <div style="display:flex; gap:6px;">
       <button class="top-btn active" id="btnViewDriver" onclick="switchMode('driver')">Chauffeur</button>
       <button class="top-btn" id="btnViewAdmin" onclick="requestAdmin()">Responsable 🔒</button>
+      <button class="top-btn hidden" id="btnLockAdmin" onclick="lockAdmin()" title="Verrouiller / Changer de code PIN">🔓</button>
     </div>
   </header>
 
@@ -1076,6 +1077,7 @@
     // =====================================================
     const SUPABASE_URL = "https://kxuiktmqenyibysxdlrp.supabase.co";
     const SUPABASE_KEY = "sb_publishable_IIysygRZRa9pIxSmFjPcIg_5XZMg6Hn";
+    const CODE_PIN_DIRECTION = "9196";
     const CODE_PIN_RESPONSABLE = "1215";
     const CODE_PIN_MEDICAL = "1991";
 
@@ -1658,9 +1660,14 @@
 
     function verifyPin() {
       const pin = document.getElementById("pinInput").value.trim();
-      if (pin === CODE_PIN_RESPONSABLE) {
+      if (pin === CODE_PIN_DIRECTION) {
         adminUnlocked = true;
-        adminRole = "full";
+        adminRole = "direction";
+        closeModal("pinModal");
+        switchMode("admin");
+      } else if (pin === CODE_PIN_RESPONSABLE) {
+        adminUnlocked = true;
+        adminRole = "responsable";
         closeModal("pinModal");
         switchMode("admin");
       } else if (pin === CODE_PIN_MEDICAL) {
@@ -1676,18 +1683,30 @@
     function lockAdmin() {
       adminUnlocked = false;
       adminRole = null;
+      document.getElementById("btnLockAdmin")?.classList.add("hidden");
       switchMode("driver");
       showToast("🔒 Espace verrouillé");
     }
 
     function applyAdminRoleUI() {
       const isMedicalOnly = adminRole === "medical";
-      document.getElementById("adminMainSubtabs")?.classList.toggle("hidden", isMedicalOnly);
+      const isDirection = adminRole === "direction";
+      const mainTabs = document.getElementById("adminMainSubtabs");
+      if (mainTabs) {
+        mainTabs.classList.toggle("hidden", isMedicalOnly);
+        mainTabs.classList.toggle("subtabs-6", isDirection);
+        mainTabs.classList.toggle("subtabs-5", !isDirection);
+      }
+      document.getElementById("tabAdmOffice")?.classList.toggle("hidden", !isDirection);
+      if (!isDirection) {
+        document.getElementById("adminOfficePane")?.classList.add("hidden");
+      }
       document.getElementById("adminMedicalRoleBanner")?.classList.toggle("hidden", !isMedicalOnly);
       document.getElementById("ctrlSubDaily")?.classList.toggle("hidden", isMedicalOnly);
       if (isMedicalOnly) {
         document.getElementById("adminDailySubPane")?.classList.add("hidden");
       }
+      document.getElementById("btnLockAdmin")?.classList.toggle("hidden", !adminUnlocked);
     }
 
     function switchMode(mode) {
@@ -1709,6 +1728,7 @@
 
     function switchAdminTab(tab) {
       if (adminRole === "medical" && tab !== "controls") tab = "controls";
+      if (adminRole !== "direction" && tab === "office") tab = "alerts";
       document.getElementById("adminAlertsPane").classList.toggle("hidden", tab !== "alerts");
       document.getElementById("adminControlsPane").classList.toggle("hidden", tab !== "controls");
       document.getElementById("adminMissingPane").classList.toggle("hidden", tab !== "missing");
@@ -2795,29 +2815,31 @@
         }
       });
 
-      // Échéances Véhicules Bureau (CT <= 30j & Révision <= 1500 km)
-      officeVehicles.forEach(ov => {
-        if (ov.ct_date) {
-          const d = getDaysUntilDate(ov.ct_date);
-          if (d !== null && d <= 30) {
-            dateItems.push({
-              isOffice: true, officeId: ov.id, vehNom: `🚗 ${ov.nom}`, vehType: "Bureau",
-              label: "Contrôle Technique (Bureau)", detail: new Date(ov.ct_date + "T00:00:00").toLocaleDateString("fr-FR"),
-              days: d, urgent: d <= 7
-            });
+      // Échéances Véhicules Bureau (CT <= 30j & Révision <= 1500 km) — uniquement pour le code Direction (9196)
+      if (adminRole === "direction") {
+        officeVehicles.forEach(ov => {
+          if (ov.ct_date) {
+            const d = getDaysUntilDate(ov.ct_date);
+            if (d !== null && d <= 30) {
+              dateItems.push({
+                isOffice: true, officeId: ov.id, vehNom: `🚗 ${ov.nom}`, vehType: "Bureau",
+                label: "Contrôle Technique (Bureau)", detail: new Date(ov.ct_date + "T00:00:00").toLocaleDateString("fr-FR"),
+                days: d, urgent: d <= 7
+              });
+            }
           }
-        }
-        if (ov.next_rev_km && ov.km != null && ov.km !== "") {
-          const diff = Number(ov.next_rev_km) - Number(ov.km);
-          if (diff <= 1500) {
-            dateItems.push({
-              isOffice: true, officeId: ov.id, vehNom: `🚗 ${ov.nom}`, vehType: "Bureau",
-              label: "Révision (Bureau)", detail: diff <= 0 ? `Dépassée (${Math.abs(diff)} km)` : `Dans ${diff.toLocaleString("fr-FR")} km`,
-              days: diff <= 0 ? -1 : 15, urgent: diff <= 0
-            });
+          if (ov.next_rev_km && ov.km != null && ov.km !== "") {
+            const diff = Number(ov.next_rev_km) - Number(ov.km);
+            if (diff <= 1500) {
+              dateItems.push({
+                isOffice: true, officeId: ov.id, vehNom: `🚗 ${ov.nom}`, vehType: "Bureau",
+                label: "Révision (Bureau)", detail: diff <= 0 ? `Dépassée (${Math.abs(diff)} km)` : `Dans ${diff.toLocaleString("fr-FR")} km`,
+                days: diff <= 0 ? -1 : 15, urgent: diff <= 0
+              });
+            }
           }
-        }
-      });
+        });
+      }
 
       const total = commentItems.length + dateItems.length;
       const badge = document.getElementById("alertsTabBadge");
