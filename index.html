@@ -522,47 +522,28 @@
             <div id="lastKmInfo"></div>
             <div id="kmWarnBox" class="km-warn hidden"></div>
           </div>
-        </div>
 
-        <div class="card">
-          <div class="card-title" id="shiftCardTitle">2. Prise ou fin de service</div>
-          <div class="seg" id="shiftSegBox">
-            <button type="button" class="seg-btn active" id="btnMatin" onclick="setCreneau('Matin')">☀️ Matin</button>
-            <button type="button" class="seg-btn" id="btnSoir" onclick="setCreneau('Soir')">🌙 Soir</button>
-          </div>
-          <div id="taxiAcmBanner" class="taxi-acm-banner hidden">
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-              <div style="font-weight:900; font-size:14px;">📅 Contrôle Hebdomadaire Taxi ACM</div>
-              <div class="brand-logo-acm" style="height:26px; width:52px;" aria-hidden="true">
-                <svg viewBox="0 0 264 112" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M 46 34 Q 100 0 168 50" fill="none" stroke="#FFE600" stroke-width="5.5" stroke-linecap="round" />
-                  <text x="6" y="75" font-family="Georgia, 'Times New Roman', serif" font-weight="900" font-style="italic" font-size="56" fill="#FFE600">A</text>
-                  <text x="60" y="84" font-family="'Arial Black', 'Segoe UI', sans-serif" font-weight="900" font-size="76" fill="#FFE600">C</text>
-                  <text x="122" y="73" font-family="Georgia, 'Times New Roman', serif" font-weight="900" font-style="italic" font-size="44" fill="#FFE600">m</text>
-                  <path d="M 156 68 L 172 68 L 176 47 Q 179 39 190 39 L 236 39 Q 247 39 250 47 L 254 68 L 260 68 L 260 74 L 156 74 Z" fill="#FFE600" />
-                  <text x="213" y="64" text-anchor="middle" font-family="'Arial Black', 'Segoe UI', sans-serif" font-weight="900" font-size="22" letter-spacing="0.5" fill="#DC2626">TAXI</text>
-                  <rect x="178" y="81" width="12" height="19" rx="4" ry="4" fill="none" stroke="#FFE600" stroke-width="3.4" />
-                  <rect x="196" y="81" width="12" height="19" rx="4" ry="4" fill="none" stroke="#FFE600" stroke-width="3.4" />
-                  <rect x="214" y="81" width="12" height="19" rx="4" ry="4" fill="none" stroke="#FFE600" stroke-width="3.4" />
-                  <rect x="232" y="81" width="12" height="19" rx="4" ry="4" fill="none" stroke="#FFE600" stroke-width="3.4" />
-                </svg>
-              </div>
+          <!-- Dates CT (tous véhicules) & Visite périodique taximètre (Taxis uniquement) -->
+          <div id="dailyVehDatesWrap" class="hidden" style="margin-top:12px; padding-top:12px; border-top:1px dashed var(--border);">
+            <div class="field" id="dailyCtFieldWrap">
+              <label style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                <span>📅 Prochain Contrôle Technique</span>
+                <span id="dailyCtStatusBadge" class="badge b-creneau">Non renseigné</span>
+              </label>
+              <input type="date" id="dailyCtDateInput" onchange="onDailyMaintDateChange('ct')" />
+              <div id="dailyCtHint" style="font-size:11.5px; color:var(--muted); margin-top:4px;"></div>
             </div>
-            <div style="font-size:12px; margin-top:4px; line-height:1.4;">
-              1 seul contrôle par semaine suffit pour votre Taxi ACM (kilométrage + 2 photos). Envoi immédiat uniquement en cas de choc ou d'anomalie.
+            <div class="field hidden" id="dailyMeterFieldWrap" style="margin-top:10px;">
+              <label style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                <span>🚕 Visite périodique taximètre (Taxi)</span>
+                <span id="dailyMeterStatusBadge" class="badge b-creneau">Non renseignée</span>
+              </label>
+              <input type="date" id="dailyMeterDateInput" onchange="onDailyMaintDateChange('meter')" />
+              <div id="dailyMeterHint" style="font-size:11.5px; color:var(--muted); margin-top:4px;"></div>
             </div>
-          </div>
-          <div id="liveClock" style="margin-top:10px; font-size:12px; font-weight:700; color:var(--muted); text-align:center;"></div>
-        </div>
-
-        <div class="card">
-          <div class="card-title">3. Contrôle rapide</div>
-          <div class="check-list">
-            <label class="check-item"><span>Carrosserie & pare-brise OK</span><input type="checkbox" id="chkCarrosserie" checked /></label>
-            <label class="check-item"><span>Propreté cabine & cellule</span><input type="checkbox" id="chkProprete" checked /></label>
-            <label class="check-item"><span>Niveaux & aucun voyant tableau</span><input type="checkbox" id="chkVoyants" checked /></label>
-            <label class="check-item"><span>Matériel médical & oxygène OK</span><input type="checkbox" id="chkMateriel" checked /></label>
-            <label class="check-item"><span>Papiers, clés & carte carburant</span><input type="checkbox" id="chkPapiers" checked /></label>
+            <div id="dailyDatesSaveRow" class="hidden" style="margin-top:8px;">
+              <button type="button" class="btn btn-primary btn-sm" style="width:100%;" onclick="saveDailyVehicleDates(true)">💾 Enregistrer la date sur ce véhicule</button>
+            </div>
           </div>
         </div>
 
@@ -1485,6 +1466,7 @@
 
       await hydrateResolvedAlertsFromSupabase();
       await hydrateOfficeVehiclesFromSupabase();
+      await hydrateFleetMaintFromSupabase();
       await loadVehicules();
     }
 
@@ -1540,6 +1522,93 @@
 
     function saveMaintenanceLocal() {
       try { localStorage.setItem(FLEET_MAINT_KEY, JSON.stringify(fleetMaintenanceByVeh)); } catch (e) {}
+    }
+
+    async function hydrateFleetMaintFromSupabase() {
+      if (!sb) return;
+      try {
+        const { data, error } = await sb
+          .from("controles_medicaux")
+          .select("id, vehicule_nom, commentaire, created_at")
+          .eq("vehicule_type", "FLEET_MAINT")
+          .order("created_at", { ascending: false })
+          .limit(300);
+        if (error || !Array.isArray(data)) return;
+        const seen = new Set();
+        for (const row of data) {
+          if (!row.commentaire) continue;
+          let parsed = null;
+          try { parsed = JSON.parse(row.commentaire); } catch (e) { continue; }
+          if (!parsed || typeof parsed !== "object") continue;
+          const vKey = normVehKey(parsed.vehicule_nom || row.vehicule_nom);
+          if (!vKey || vKey === "FLEET_MAINT" || seen.has(vKey)) continue;
+          seen.add(vKey);
+          const localPrev = fleetMaintenanceByVeh[vKey] || {};
+          fleetMaintenanceByVeh[vKey] = {
+            ...localPrev,
+            ct_date: parsed.ct_date != null ? String(parsed.ct_date) : (localPrev.ct_date || ""),
+            meter_date: parsed.meter_date != null ? String(parsed.meter_date) : (localPrev.meter_date || ""),
+            next_rev_km: parsed.next_rev_km !== undefined ? parsed.next_rev_km : (localPrev.next_rev_km ?? null),
+            manual_km: parsed.manual_km !== undefined ? parsed.manual_km : localPrev.manual_km,
+            manual_km_date: parsed.manual_km_date !== undefined ? parsed.manual_km_date : localPrev.manual_km_date
+          };
+        }
+        saveMaintenanceLocal();
+      } catch (e) {}
+    }
+
+    async function syncFleetMaintVehToSupabase(vehNom) {
+      const vKey = normVehKey(vehNom);
+      if (!sb || !vKey) return;
+      const maint = fleetMaintenanceByVeh[vKey] || {};
+      const veh = vehicules.find(v => normVehKey(v.nom) === vKey);
+      const chauffeur = (document.getElementById("driverName")?.value || "").trim() || "Flotte";
+      const payloadStr = JSON.stringify({
+        kind: "fleet_maint",
+        vehicule_nom: vKey,
+        ct_date: maint.ct_date || "",
+        meter_date: (veh && veh.type === "Taxi") ? (maint.meter_date || "") : "",
+        next_rev_km: maint.next_rev_km ?? null,
+        manual_km: maint.manual_km ?? null,
+        manual_km_date: maint.manual_km_date || null
+      });
+
+      try {
+        // Anti-doublon en base : met à jour la fiche unique du véhicule si elle existe déjà
+        const { data: existing } = await sb
+          .from("controles_medicaux")
+          .select("id")
+          .eq("vehicule_type", "FLEET_MAINT")
+          .eq("vehicule_nom", vKey)
+          .order("created_at", { ascending: false })
+          .limit(1);
+
+        if (Array.isArray(existing) && existing.length > 0) {
+          const { error: updErr } = await sb
+            .from("controles_medicaux")
+            .update({
+              chauffeur,
+              immatriculation: veh ? veh.immatriculation : "",
+              commentaire: payloadStr
+            })
+            .eq("id", existing[0].id);
+          if (!updErr) return;
+        }
+
+        await sb.from("controles_medicaux").insert([{
+          chauffeur,
+          vehicule_nom: vKey,
+          vehicule_type: "FLEET_MAINT",
+          immatriculation: veh ? veh.immatriculation : "",
+          o2_bouteille_1: "—",
+          o2_bouteille_2: "—",
+          o2_peremption_1: null,
+          o2_peremption_2: null,
+          peremptions: [],
+          commentaire: payloadStr,
+          alerte: false
+        }]);
+      } catch (e) {}
     }
 
     // ================= LISTE CHAUFFEURS =================
@@ -1943,8 +2012,134 @@
       const vehId = document.getElementById("vehicleSelect")?.value;
       const veh = vehicules.find(v => String(v.id) === String(vehId));
       updateDailyShiftModeForVehicle(veh);
+      renderDailyVehicleDates(veh);
       await fetchLastKmForVehicle(veh);
       await fetchActiveCommentsForVehicle(veh);
+    }
+
+    function renderDailyVehicleDates(veh) {
+      const wrap = document.getElementById("dailyVehDatesWrap");
+      const ctInput = document.getElementById("dailyCtDateInput");
+      const ctBadge = document.getElementById("dailyCtStatusBadge");
+      const ctHint = document.getElementById("dailyCtHint");
+      const meterWrap = document.getElementById("dailyMeterFieldWrap");
+      const meterInput = document.getElementById("dailyMeterDateInput");
+      const meterBadge = document.getElementById("dailyMeterStatusBadge");
+      const meterHint = document.getElementById("dailyMeterHint");
+      const saveRow = document.getElementById("dailyDatesSaveRow");
+
+      if (!wrap) return;
+      if (!veh) {
+        wrap.classList.add("hidden");
+        if (ctInput) ctInput.value = "";
+        if (meterInput) meterInput.value = "";
+        if (saveRow) saveRow.classList.add("hidden");
+        return;
+      }
+
+      wrap.classList.remove("hidden");
+      const maint = fleetMaintenanceByVeh[normVehKey(veh.nom)] || {};
+      const savedCt = maint.ct_date || "";
+      const savedMeter = maint.meter_date || "";
+      const isTaxi = veh.type === "Taxi";
+
+      if (ctInput) ctInput.value = savedCt;
+      if (savedCt) {
+        const st = getExpiryStatus(savedCt);
+        if (ctBadge) {
+          ctBadge.className = "badge " + (st ? st.cls : "b-ok");
+          ctBadge.textContent = st ? `✓ ${st.text}` : savedCt;
+        }
+        if (ctHint) ctHint.innerHTML = `📌 Déjà en mémoire pour <strong>${escapeHtml(veh.nom)}</strong> (ne pas ressaisir — modifiez uniquement après un nouveau CT).`;
+      } else {
+        if (ctBadge) { ctBadge.className = "badge b-creneau"; ctBadge.textContent = "Non renseigné"; }
+        if (ctHint) ctHint.innerHTML = `ℹ️ Renseignez la date du prochain Contrôle Technique de <strong>${escapeHtml(veh.nom)}</strong>.`;
+      }
+
+      if (meterWrap) meterWrap.classList.toggle("hidden", !isTaxi);
+      if (isTaxi) {
+        if (meterInput) meterInput.value = savedMeter;
+        if (savedMeter) {
+          const stM = getExpiryStatus(savedMeter);
+          if (meterBadge) {
+            meterBadge.className = "badge " + (stM ? stM.cls : "b-ok");
+            meterBadge.textContent = stM ? `✓ ${stM.text}` : savedMeter;
+          }
+          if (meterHint) meterHint.innerHTML = `📌 Déjà en mémoire pour <strong>${escapeHtml(veh.nom)}</strong> (ne pas ressaisir — modifiez uniquement après une nouvelle visite).`;
+        } else {
+          if (meterBadge) { meterBadge.className = "badge b-creneau"; meterBadge.textContent = "Non renseignée"; }
+          if (meterHint) meterHint.innerHTML = `ℹ️ Renseignez la date de visite périodique du taximètre de <strong>${escapeHtml(veh.nom)}</strong>.`;
+        }
+      } else if (meterInput) {
+        meterInput.value = "";
+      }
+
+      if (saveRow) saveRow.classList.add("hidden");
+    }
+
+    function onDailyMaintDateChange(kind) {
+      const vehId = document.getElementById("vehicleSelect")?.value;
+      const veh = vehicules.find(v => String(v.id) === String(vehId));
+      if (!veh) return;
+
+      const maint = fleetMaintenanceByVeh[normVehKey(veh.nom)] || {};
+      const ctVal = (document.getElementById("dailyCtDateInput")?.value || "").trim();
+      const meterVal = veh.type === "Taxi" ? (document.getElementById("dailyMeterDateInput")?.value || "").trim() : "";
+
+      if (kind === "ct") {
+        const badge = document.getElementById("dailyCtStatusBadge");
+        const st = getExpiryStatus(ctVal);
+        if (badge) {
+          badge.className = "badge " + (st ? st.cls : "b-creneau");
+          badge.textContent = st ? st.text : "Non renseigné";
+        }
+      } else if (kind === "meter") {
+        const badge = document.getElementById("dailyMeterStatusBadge");
+        const st = getExpiryStatus(meterVal);
+        if (badge) {
+          badge.className = "badge " + (st ? st.cls : "b-creneau");
+          badge.textContent = st ? st.text : "Non renseignée";
+        }
+      }
+
+      const ctChanged = ctVal !== (maint.ct_date || "");
+      const meterChanged = veh.type === "Taxi" && meterVal !== (maint.meter_date || "");
+      const saveRow = document.getElementById("dailyDatesSaveRow");
+      if (saveRow) saveRow.classList.toggle("hidden", !(ctChanged || meterChanged));
+    }
+
+    async function saveDailyVehicleDates(showFeedback = false) {
+      const vehId = document.getElementById("vehicleSelect")?.value;
+      const veh = vehicules.find(v => String(v.id) === String(vehId));
+      if (!veh) return false;
+
+      const vKey = normVehKey(veh.nom);
+      const prev = fleetMaintenanceByVeh[vKey] || {};
+      const rawCt = (document.getElementById("dailyCtDateInput")?.value || "").trim();
+      const rawMeter = veh.type === "Taxi" ? (document.getElementById("dailyMeterDateInput")?.value || "").trim() : "";
+
+      // Protège contre un effacement involontaire lors de l'envoi du contrôle quotidien
+      const nextCt = rawCt || (showFeedback ? "" : (prev.ct_date || ""));
+      const nextMeter = veh.type === "Taxi" ? (rawMeter || (showFeedback ? "" : (prev.meter_date || ""))) : (prev.meter_date || "");
+
+      // Anti-doublon : si les dates sont identiques à celles en mémoire, aucun nouvel enregistrement
+      const ctChanged = nextCt !== (prev.ct_date || "");
+      const meterChanged = veh.type === "Taxi" && nextMeter !== (prev.meter_date || "");
+      if (!ctChanged && !meterChanged) {
+        if (showFeedback) showToast("Date(s) déjà enregistrée(s) en mémoire");
+        return false;
+      }
+
+      fleetMaintenanceByVeh[vKey] = {
+        ...prev,
+        ct_date: nextCt,
+        meter_date: nextMeter
+      };
+      saveMaintenanceLocal();
+      await syncFleetMaintVehToSupabase(vKey);
+      renderDailyVehicleDates(veh);
+      if (showFeedback) showToast(`✅ Date(s) mémorisée(s) pour ${veh.nom} !`);
+      return true;
     }
 
     async function fetchLastKmForVehicle(veh) {
@@ -2239,6 +2434,8 @@
         if (el) el.checked = true;
       });
       toggleAnomalieUI();
+      await saveDailyVehicleDates(false);
+      renderDailyVehicleDates(veh);
       await fetchLastKmForVehicle(veh);
       await fetchActiveCommentsForVehicle(veh);
       showToast("✅ Contrôle envoyé avec succès !");
@@ -2760,6 +2957,7 @@
       }
       await hydrateResolvedAlertsFromSupabase();
       await hydrateOfficeVehiclesFromSupabase();
+      await hydrateFleetMaintFromSupabase();
       await hydrateO2FromSupabase();
 
       renderAdminStats();
@@ -4051,7 +4249,10 @@
         manual_km_date: (!ctrlId && kmRaw !== "") ? new Date().toISOString() : prev.manual_km_date
       };
       saveMaintenanceLocal();
+      await syncFleetMaintVehToSupabase(vKey);
       closeModal("detailModal");
+      const currentDailyVeh = vehicules.find(v => String(v.id) === String(document.getElementById("vehicleSelect")?.value));
+      if (currentDailyVeh && normVehKey(currentDailyVeh.nom) === vKey) renderDailyVehicleDates(currentDailyVeh);
       renderAdminList();
       renderFleetOverviewTab();
       renderFleetList();
@@ -4084,6 +4285,7 @@
         meter_date: type === "Taxi" ? (document.getElementById("newVehMeterDate")?.value || "") : ""
       };
       saveMaintenanceLocal();
+      await syncFleetMaintVehToSupabase(nom);
       document.getElementById("newVehNom").value = "";
       document.getElementById("newVehPlate").value = "";
       document.getElementById("addVehicleFormWrap")?.classList.add("hidden");
@@ -4129,6 +4331,7 @@
         manual_km_date: (!ctrlId && kmRaw !== "") ? new Date().toISOString() : prev.manual_km_date
       };
       saveMaintenanceLocal();
+      await syncFleetMaintVehToSupabase(nom);
       editingVehicleId = null;
       await loadVehicules();
       renderAdminList();
