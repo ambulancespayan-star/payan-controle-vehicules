@@ -239,6 +239,41 @@
       background: #FFF7F7;
     }
 
+    /* Encadré des remarques / anomalies déjà signalées sur le véhicule (côté Chauffeur) */
+    .open-notes-box {
+      background: #FFFBEB;
+      border: 1.5px solid #F59E0B;
+      border-left: 5px solid #D97706;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+    .open-notes-box.has-anom {
+      background: #FEF2F2;
+      border-color: #FCA5A5;
+      border-left-color: var(--danger);
+    }
+    .open-notes-head {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--dark);
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .open-note-item {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 9px;
+      padding: 7px 9px;
+      margin-top: 6px;
+      font-size: 12.5px;
+      line-height: 1.35;
+    }
+
     /* Boutons */
     .btn {
       border: none; border-radius: 12px; padding: 11px 15px;
@@ -728,6 +763,8 @@
 
         <div class="card">
           <div class="card-title">5. Anomalie / Remarque</div>
+          <!-- Remarques / anomalies déjà signalées sur ce véhicule et non encore pointées "Traité" -->
+          <div id="driverVehicleOpenNotes" class="hidden"></div>
           <label class="anomalie-toggle" id="anomalieBox">
             <span>⚠️ Signaler un choc ou une anomalie</span>
             <input type="checkbox" id="anomalieCheck" style="width:20px; height:20px;" onchange="toggleAnomalieUI()" />
@@ -2205,7 +2242,85 @@
       }
 
       renderDriverVehicleDates(veh);
-      await fetchLastKmForVehicle(veh);
+      await Promise.all([
+        fetchLastKmForVehicle(veh),
+        fetchOpenCommentsForVehicle(veh)
+      ]);
+    }
+
+    // Récupère et affiche côté chauffeur les remarques / anomalies déjà signalées sur ce véhicule
+    // et non encore pointées "✓ Traité" côté Responsable
+    async function fetchOpenCommentsForVehicle(veh) {
+      const box = document.getElementById("driverVehicleOpenNotes");
+      if (!box) return;
+      if (!veh || !sb) {
+        box.className = "hidden";
+        box.innerHTML = "";
+        return;
+      }
+
+      try {
+        // Rafraîchit les acquittements "✓ Traité" afin de masquer immédiatement les points réglés
+        await hydrateResolvedAlertsFromSupabase();
+
+        const { data, error } = await sb
+          .from("controles")
+          .select("id, chauffeur, anomalie, commentaire, created_at, vehicule_nom, immatriculation")
+          .or(`immatriculation.eq.${veh.immatriculation},vehicule_nom.eq.${veh.nom}`)
+          .order("created_at", { ascending: false })
+          .limit(30);
+
+        if (error || !Array.isArray(data)) {
+          box.className = "hidden";
+          box.innerHTML = "";
+          return;
+        }
+
+        const openNotes = data
+          .map(c => ({
+            ...c,
+            cleanComment: String(c.commentaire || "").replace(/^\[Taxi ACM Hebdo\]\s*/i, "").trim()
+          }))
+          .filter(c => {
+            if (resolvedAlerts[`ctrl_${c.id}`]) return false;
+            return Boolean(c.anomalie || c.cleanComment);
+          });
+
+        if (!openNotes.length) {
+          box.className = "hidden";
+          box.innerHTML = "";
+          return;
+        }
+
+        const hasAnom = openNotes.some(n => n.anomalie);
+        box.className = `open-notes-box ${hasAnom ? "has-anom" : ""}`;
+        box.innerHTML = `
+          <div class="open-notes-head">
+            <span>📌 Déjà signalé sur ${escapeHtml(veh.nom)} (${openNotes.length})</span>
+            <span class="badge ${hasAnom ? "b-err" : "b-warn"}">En cours de suivi</span>
+          </div>
+          <div style="font-size:11px; color:var(--muted); margin-bottom:4px;">
+            Ces points sont déjà transmis au responsable (inutile de les re-signaler) :
+          </div>
+          ${openNotes.map(n => {
+            const dStr = n.created_at
+              ? new Date(n.created_at).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })
+              : "";
+            return `
+              <div class="open-note-item">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:2px;">
+                  <span class="badge ${n.anomalie ? "b-err" : "b-warn"}">${n.anomalie ? "⚠️ Anomalie" : "💬 Remarque"}</span>
+                  <span style="font-size:11px; color:var(--muted); font-weight:700;">${dStr}${n.chauffeur ? ` • ${escapeHtml(n.chauffeur)}` : ""}</span>
+                </div>
+                <div style="font-weight:700; color:var(--text);">${escapeHtml(n.cleanComment || "Anomalie signalée")}</div>
+              </div>
+            `;
+          }).join("")}
+        `;
+      } catch (e) {
+        box.className = "hidden";
+        box.innerHTML = "";
+      }
     }
 
     async function fetchLastKmForVehicle(veh) {
@@ -2488,6 +2603,7 @@
         setSubmitStatus("ok", `✅ Contrôle de ${veh.nom} envoyé avec succès à ${new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} !`);
         showToast("✅ Contrôle envoyé avec succès !");
         fetchLastKmForVehicle(veh).catch(() => {});
+        fetchOpenCommentsForVehicle(veh).catch(() => {});
       } catch (e) {
         const msg = e && e.message ? e.message : "Erreur réseau lors de l'envoi";
         setSubmitStatus("err", "⚠️ " + msg);
@@ -3671,6 +3787,11 @@
           switchAdminTab("alerts");
         }
         refreshAllAdminData();
+      } else {
+        // Met à jour l'encadré des remarques ouvertes si le responsable vient de pointer "✓ Traité"
+        const vehId = document.getElementById("vehicleSelect")?.value;
+        const veh = vehicules.find(v => String(v.id) === String(vehId));
+        if (veh) fetchOpenCommentsForVehicle(veh).catch(() => {});
       }
     }
 
